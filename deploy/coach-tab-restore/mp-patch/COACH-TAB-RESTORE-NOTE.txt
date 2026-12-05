@@ -1,0 +1,10 @@
+ZQ-187 · 底栏放出「教练」Tab
+
+四端：
+- 网页：SHOW_COACH_TAB=true → 底栏 约球 · 排行榜 · 教练 · 我的
+- 安卓 APK / iOS IPA：壳层 WebView 同源加载 /tennis，清缓存即可，无需重签
+- 微信小程序：app.json 无原生 tabBar；底栏来自 web-view 内 H5。
+  本任务无独立原生 tab 改动；清 web-view 缓存后与网页一致。
+
+游客可读「排行榜」「教练」；「约球」「我的」仍需登录。
+独立「分析」底栏仍可由 SHOW_ANALYSIS_TAB 隐藏。
