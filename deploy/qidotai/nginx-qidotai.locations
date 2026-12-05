@@ -1,0 +1,28 @@
+# QIDO 3.0 at https://yqchen.blog/qidotai/
+# Analysis stays on the Beijing GPU host. This prefix only publishes it.
+
+location = /qidotai {
+    return 301 /qidotai/;
+}
+
+location ^~ /qidotai/ {
+    client_max_body_size 400m;
+    proxy_http_version 1.1;
+    proxy_ssl_server_name on;
+    proxy_ssl_name qido.47.93.203.28.sslip.io;
+    proxy_set_header Host qido.47.93.203.28.sslip.io;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Accept-Encoding "";
+    proxy_read_timeout 600s;
+    proxy_send_timeout 600s;
+    proxy_request_buffering off;
+
+    sub_filter 'https://qido.47.93.203.28.sslip.io/' 'https://yqchen.blog/qidotai/';
+    sub_filter 'http://qido.47.93.203.28.sslip.io/' 'https://yqchen.blog/qidotai/';
+    sub_filter_once off;
+    sub_filter_types text/html application/json text/css application/javascript;
+
+    proxy_pass https://qido.47.93.203.28.sslip.io/;
+}
