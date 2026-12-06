@@ -1,0 +1,9 @@
+ZQ-188 · 小程序打不开后端（「不支持打开」）
+
+根因：微信 web-view 业务域名未配置 / 校验文件未放到可访问路径。
+H5 本身正常：https://yqchen.blog/tennis/guest/leaderboard → HTTP 200。
+
+本 patch：游客入口改为 /guest/leaderboard?from=mp&guest=1（/ladder 匿名会 307→登录）。
+**不能替代**公众平台业务域名配置。
+
+燕青步骤见 deploy/zq188-mp-business-domain/README.md
