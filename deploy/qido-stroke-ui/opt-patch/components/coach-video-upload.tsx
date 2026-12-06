@@ -549,11 +549,11 @@ export function CoachVideoUpload({ locale, disabled, onGuidance, className }: Pr
         <div className="space-y-3">
           {phase === "trim" && sourceUrl && sideFile ? (
             <VideoTrimmer
+              file={sideFile}
               src={sourceUrl}
-              fileName={sideFile.name}
-              locale={locale}
               onCancel={resetToIdle}
               onConfirm={(clip) => void submitClip(clip)}
+              onFail={(message) => fail(message)}
             />
           ) : (
             <>
@@ -857,9 +857,12 @@ export function CoachVideoUpload({ locale, disabled, onGuidance, className }: Pr
         <div className="space-y-2">
           <EmptyState title={zh ? "分析失败" : "Analysis failed"} description={error} />
           {needLogin ? (
-            <Button asChild>
-              <Link href="/login?next=/coach">{zh ? "去登录" : "Sign in"}</Link>
-            </Button>
+            <Link
+              href="/login?next=/coach"
+              className="inline-flex h-8 items-center justify-center rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground"
+            >
+              {zh ? "去登录" : "Sign in"}
+            </Link>
           ) : (
             <div className="flex flex-wrap gap-2">
               {clipFile ? (
