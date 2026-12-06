@@ -29,6 +29,8 @@ cp -a "$KIT/app/api/swing/jobs/[id]/report/route.ts" "$ROOT/app/api/swing/jobs/[
 cp -a "$KIT/app/api/swing/jobs/[id]/ai/route.ts" "$ROOT/app/api/swing/jobs/[id]/ai/route.ts"
 cp -a "$KIT/app/api/swing/media/route.ts" "$ROOT/app/api/swing/media/route.ts"
 
+python3 "$PATCH_DIR/scripts/patch-middleware-swing-health.py" "$ROOT"
+
 if [[ -f "$ROOT/.env" ]] && ! grep -q '^QIDO_API_BASE=' "$ROOT/.env"; then
   printf '\nQIDO_API_BASE=https://qido.47.93.203.28.sslip.io\n' >> "$ROOT/.env"
   echo "QIDO_API_BASE appended to .env"
@@ -40,6 +42,7 @@ if id tennis >/dev/null 2>&1; then
     "$ROOT/lib/qido-stroke-map.ts" \
     "$ROOT/components/coach-video-upload.tsx" \
     "$ROOT/app/api/swing" \
+    "$ROOT/middleware.ts" \
     "$ROOT/data" || true
 fi
 
