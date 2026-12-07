@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>涨球乐 · 教练并排 + 收费草案（ZQ-190）</title>
+  <style>
+    :root {
+      --bg: #f6f7f4;
+      --card: #fff;
+      --ink: #1a1f16;
+      --muted: #5c6658;
+      --line: #d7ddd2;
+      --accent: #2f6b3a;
+      --draft: #8a5a12;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "PingFang SC", "Noto Sans SC", sans-serif;
+      background: linear-gradient(180deg, #eef3ea, var(--bg));
+      color: var(--ink);
+      padding: 16px;
+      max-width: 480px;
+      margin-inline: auto;
+    }
+    h1 { font-size: 18px; margin: 0 0 4px; }
+    .sub { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .card.focus { border-color: var(--accent); background: #f1f8f2; }
+    .name { font-weight: 700; font-size: 14px; }
+    .tags { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px; }
+    .tag {
+      font-size: 10px; border: 1px solid var(--line); border-radius: 4px;
+      padding: 2px 6px; color: var(--muted);
+    }
+    .price { margin-top: 6px; font-size: 10px; color: var(--draft); font-weight: 600; }
+    .status { margin-top: 4px; font-size: 11px; color: var(--accent); font-weight: 600; }
+    .tabs { display: flex; gap: 8px; margin: 14px 0 10px; }
+    .tab {
+      flex: 1; text-align: center; padding: 8px; border-radius: 8px;
+      background: #e7ebe4; font-size: 13px; font-weight: 700;
+    }
+    .tab.on { background: var(--accent); color: #fff; }
+    .composer {
+      margin-top: 12px; background: var(--card); border: 1px solid var(--line);
+      border-radius: 10px; padding: 12px;
+    }
+    label { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; margin: 6px 0; }
+    .input-row { display: flex; gap: 8px; margin-top: 8px; }
+    input[type="text"] {
+      flex: 1; height: 40px; border-radius: 8px; border: 1px solid var(--line); padding: 0 10px;
+    }
+    button.send {
+      height: 40px; padding: 0 14px; border: 0; border-radius: 8px;
+      background: var(--accent); color: #fff; font-weight: 700;
+    }
+    .note { font-size: 10px; color: var(--muted); margin-top: 8px; }
+    .badge {
+      display: inline-block; font-size: 10px; padding: 2px 6px; border-radius: 4px;
+      background: #fff3d6; color: var(--draft); font-weight: 700; margin-bottom: 8px;
+    }
+  </style>
+</head>
+<body>
+  <span class="badge">ZQ-190 布局示意 · 不扣款</span>
+  <h1>我的教练</h1>
+  <p class="sub">可分别提问，或勾选同时发给双方 · 涨球乐</p>
+  <div class="row">
+    <div class="card focus">
+      <div class="name">AI 教练</div>
+      <div class="tags"><span class="tag">正手</span><span class="tag">反手</span><span class="tag">发球</span></div>
+      <div class="price">【草案】¥1.9/题 · 会话包 【草案】¥9.9</div>
+      <div class="status">即时问答</div>
+    </div>
+    <div class="card">
+      <div class="name">许曙东</div>
+      <div class="tags"><span class="tag">GPTCA B级</span><span class="tag">国家职业资格</span></div>
+      <div class="price">【草案】¥9.9/题 · 会话包 【草案】¥49</div>
+      <div class="status">离线 · 一般 24 小时内回复</div>
+    </div>
+  </div>
+  <div class="tabs">
+    <div class="tab on">对话指导</div>
+    <div class="tab">视频指导</div>
+  </div>
+  <div class="composer">
+    <label><input type="checkbox" checked /> 发给 AI 教练 【草案】¥1.9</label>
+    <label><input type="checkbox" /> 发给许曙东 【草案】¥9.9</label>
+    <label><input type="checkbox" /> <strong>同一问题同时发给双方</strong>（两侧分别计，暂不扣款）</label>
+    <div class="input-row">
+      <input type="text" placeholder="说说你想学什么，例如：正手上旋…" />
+      <button class="send" type="button">发送</button>
+    </div>
+    <p class="note">价目均为【草案】，待燕青确认。南哥档：会话包 ¥29 / 视频包10条 ¥99（上架另批）。完整表见 docs/coach-dual-pricing.md</p>
+  </div>
+</body>
+</html>
