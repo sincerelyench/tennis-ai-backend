@@ -29,6 +29,17 @@ cp -a "$PATCH_DIR/opt-patch/components/coach-view.tsx" "$ROOT/components/coach-v
 cp -a "$PATCH_DIR/opt-patch/components/coach-chat-personas.tsx" "$ROOT/components/coach-chat-personas.tsx"
 cp -a "$PATCH_DIR/opt-patch/lib/coach-pricing-draft.ts" "$ROOT/lib/coach-pricing-draft.ts"
 
+echo "==> Publish 南哥 catalog-only (no auth user)"
+if [[ -f "$PATCH_DIR/scripts/publish-nange-catalog-only.cjs" ]]; then
+  cp -a "$PATCH_DIR/scripts/publish-nange-catalog-only.cjs" "$ROOT/scripts/publish-nange-catalog-only.cjs"
+  cp -a "$PATCH_DIR/scripts/nange-bio.json" "$ROOT/scripts/nange-bio.json"
+  if [[ "$(id -un)" == "tennis" ]]; then
+    node "$ROOT/scripts/publish-nange-catalog-only.cjs"
+  else
+    sudo -u tennis bash -lc "cd '$ROOT' && node scripts/publish-nange-catalog-only.cjs"
+  fi
+fi
+
 echo "==> Done. Next: off-box next build + sync .next artifact."
 echo "BACKUP=$BACKUP"
-echo "NOTE=no payment rails / no money DB tables in this kit"
+echo "NOTE=no payment rails / no money DB tables / no nange auth user in this kit"

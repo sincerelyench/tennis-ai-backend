@@ -21,7 +21,7 @@ Canonical plan (user-facing): Project store
 | `scripts/apply-on-server.sh` | 拷贝 patch；**异机构建**后同步 `.next` |
 | `preview/index.html` | 静态布局示意 |
 
-南哥仅价目草案；**不上架种子用户**，等燕青确认后再做。
+南哥：**目录上架**（`scripts/publish-nange-catalog-only.cjs` → `coach-publish.json`，简介「待补全」）。**不**新建登录用户；若需教练后台回复，等燕青给 phone/username。
 
 ## Apply (prod)
 

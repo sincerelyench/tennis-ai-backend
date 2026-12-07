@@ -70,10 +70,17 @@ export const COACH_PRICING_DRAFT: Record<CoachPricingTierId, CoachPricingDraft> 
     monthlyCny: 99,
     monthlyChatQuota: 40,
     monthlyVideoQuota: 8,
-    blurbZh: "真人离线 · 更低价档（上架待确认）",
-    blurbEn: "Human offline · lower tier (listing pending)",
+    blurbZh: "真人离线 · 更低价档（试运营展示）",
+    blurbEn: "Human offline · lower tier (try-ops display)",
   },
 };
+
+/** Catalog constants for 南哥 (publish profile; bio pending Yanqing copy). */
+export const NANGE_COACH_ID = "nange";
+export const NANGE_DISPLAY_NAME = "南哥";
+export const NANGE_SPECIALTY_PLACEHOLDER = "待补全";
+export const NANGE_ACHIEVEMENTS_PLACEHOLDER = "待补全（燕青提供原文后再写，勿编造成绩）";
+export const NANGE_TYPICAL_REPLY_WINDOW = "一般 24 小时内回复";
 
 /** Map published coachId → pricing tier. Unknown real coaches fall back to xu_shudong band. */
 export function pricingTierForCoachId(coachId: string | null | undefined): CoachPricingTierId {
