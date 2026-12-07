@@ -13,7 +13,7 @@ const path = require("path");
 const ROOT = process.env.TENNIS_ROOT || process.cwd();
 const DRY = process.argv.includes("--dry-run");
 const SCRIPT_DIR = __dirname;
-const COACH_ID = "nange";
+const COACH_ID = "nan_ge";
 const DISPLAY_NAME = "南哥";
 
 function loadBio() {
@@ -91,7 +91,7 @@ function main() {
         startedAt: now,
         readyAt: now,
         progress: 100,
-        note: "ZQ-190 catalog-only publish (no auth user)",
+        note: "ZQ-190 catalog upsert nan_ge (no auth user)",
       },
       submittedAt: existing.submittedAt || now,
       publishedAt: existing.publishedAt || now,
