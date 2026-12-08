@@ -1,0 +1,15 @@
+[Unit]
+Description=涨球乐 Coach admin (Next)
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/coach-admin
+EnvironmentFile=-/opt/coach-admin/.env
+ExecStart=/usr/bin/node /opt/coach-admin/node_modules/next/dist/bin/next start -H 127.0.0.1 -p 43128
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
