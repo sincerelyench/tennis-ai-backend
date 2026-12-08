@@ -1,0 +1,16 @@
+ZQ-193 · 真人教练留言上传进度 / 多选 / 分池免费额度
+
+Web / APK / IPA：同源 Next 教练 Tab（WebView），随 /opt/tennis-ai 异机构建产物更新。
+
+微信小程序：功能在内嵌 H5（pages/web）走同一套 /tennis API 与 UI。
+请将本次网页发布后的行为在燕青本机目录同步验证：
+
+  /Users/yanqing/Downloads/mp-weixin
+
+不要只更新 zip 当完成。本 kit 无独立 wxml 差分（WebView 壳）。
+
+验收要点：
+- 留言附视频见上传进度与「上传完成 · 留言成功」
+- 可多选真实教练；发 N 扣 N
+- 真人侧无「我想学正手」气泡
+- AI：对话免费 10 / 视频免费 5 文案可见
