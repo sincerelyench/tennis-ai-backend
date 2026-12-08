@@ -76,14 +76,16 @@ function main() {
   for (const pubPath of [...new Set(pubPaths.map((p) => path.resolve(p)))]) {
     const pub = loadJson(pubPath, {});
     const existing = pub[COACH_ID] && typeof pub[COACH_ID] === "object" ? pub[COACH_ID] : {};
+    const keepSpecialty = String(existing.specialty || "").trim() && String(existing.specialty || "").trim() !== "待补全";
+    const keepAchievements = String(existing.achievements || "").trim() && !String(existing.achievements || "").startsWith("待补全");
     pub[COACH_ID] = {
       ...existing,
       coachId: COACH_ID,
       displayName: DISPLAY_NAME,
-      styleTagline: bio.styleTagline,
-      specialty: bio.specialty,
-      achievements: bio.achievements,
-      typicalReplyWindow: bio.typicalReplyWindow,
+      styleTagline: keepSpecialty ? (existing.styleTagline || bio.styleTagline) : bio.styleTagline,
+      specialty: keepSpecialty ? existing.specialty : bio.specialty,
+      achievements: keepAchievements ? existing.achievements : (String(bio.achievements || "").startsWith("待补全") ? (existing.achievements || "") : bio.achievements),
+      typicalReplyWindow: bio.typicalReplyWindow || existing.typicalReplyWindow || "一般 24 小时内回复",
       status: "published",
       trainJob: existing.trainJob || {
         id: `train_${COACH_ID}`,
