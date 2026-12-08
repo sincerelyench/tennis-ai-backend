@@ -35,6 +35,22 @@ SERVER_REL="$(tr -d '\n' < "$STAGE/SERVER_JS_REL" 2>/dev/null || echo server.js)
 
 echo "==> Apply Coach BUILD_ID=$(cat "$STAGE/BUILD_ID") → $ROOT"
 
+# Before rsync --delete, hoist legacy public uploads into .data (survives apply).
+migrate_legacy_uploads() {
+  local root="$1"
+  local kind src dest
+  mkdir -p "$root/.data/certs" "$root/.data/media"
+  for kind in certs:coach-certs media:coach-media; do
+    dest="$root/.data/${kind%%:*}"
+    src="$root/public/${kind##*:}"
+    [[ -d "$src" ]] || continue
+    find "$src" -maxdepth 1 -type f ! -name '.*' -print0 2>/dev/null \
+      | while IFS= read -r -d '' f; do
+          cp -n "$f" "$dest/" 2>/dev/null || true
+        done
+  done
+}
+
 sync_tree() {
   local src="$1" dest="$2"
   mkdir -p "$dest"
@@ -52,6 +68,8 @@ sync_tree() {
 }
 
 if [[ -d "$ROOT" ]]; then
+  echo "==> Migrate legacy public uploads → $ROOT/.data/{certs,media}"
+  migrate_legacy_uploads "$ROOT"
   BACKUP="${ROOT}.bak-${STAMP}"
   echo "==> Backup live tree (keep .env .data) → $BACKUP"
   mkdir -p "$BACKUP"
