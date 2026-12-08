@@ -7,6 +7,7 @@ import { apiPost } from "@/lib/client-api";
 const links = [
   { href: "/dashboard", label: "看板" },
   { href: "/inbox", label: "收件箱" },
+  { href: "/profile", label: "我的介绍" },
 ];
 
 export function CoachNav({ name }: { name?: string }) {

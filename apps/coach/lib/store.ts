@@ -13,8 +13,52 @@ export type CoachAccount = {
   passwordHash: string;
   displayName: string;
   coachId: string;
+  /** 学员侧卡片名下特长/认证介绍（可多行） */
+  specialty: string;
+  /** 成绩履历（可多行） */
+  achievements: string;
+  /** 一句话风格/定位 */
+  styleTagline: string;
+  /** 如「一般 24 小时内回复」 */
+  typicalReplyWindow: string;
   createdAt: string;
+  updatedAt: string;
 };
+
+export type CoachPublicIntro = {
+  coachId: string;
+  displayName: string;
+  specialty: string;
+  achievements: string;
+  styleTagline: string;
+  typicalReplyWindow: string;
+  updatedAt: string;
+};
+
+function normalizeIntroFields(input: Partial<CoachAccount> | null | undefined) {
+  return {
+    specialty: String(input?.specialty || "").slice(0, 400),
+    achievements: String(input?.achievements || "").slice(0, 1200),
+    styleTagline: String(input?.styleTagline || "").slice(0, 200),
+    typicalReplyWindow: String(input?.typicalReplyWindow || "").slice(0, 80),
+  };
+}
+
+function toPublicAccount(account: CoachAccount) {
+  const intro = normalizeIntroFields(account);
+  return {
+    id: account.id,
+    username: account.username,
+    displayName: account.displayName,
+    coachId: account.coachId,
+    specialty: intro.specialty,
+    achievements: intro.achievements,
+    styleTagline: intro.styleTagline,
+    typicalReplyWindow: intro.typicalReplyWindow,
+    createdAt: account.createdAt,
+    updatedAt: account.updatedAt || account.createdAt,
+  };
+}
 
 export type CoachSession = {
   token: string;
@@ -89,7 +133,16 @@ function load(): Db {
     return {
       ...empty(),
       ...parsed,
-      accounts: Array.isArray(parsed.accounts) ? parsed.accounts : [],
+      accounts: Array.isArray(parsed.accounts)
+        ? parsed.accounts.map((a) => {
+            const intro = normalizeIntroFields(a);
+            return {
+              ...a,
+              ...intro,
+              updatedAt: String(a.updatedAt || a.createdAt || new Date().toISOString()),
+            };
+          })
+        : [],
       sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
       messages: Array.isArray(parsed.messages) ? parsed.messages : [],
       invites: Array.isArray(parsed.invites) ? parsed.invites : [],
@@ -132,25 +185,25 @@ export function registerCoach(input: {
     return { ok: false, error: "用户名已存在" };
   }
 
+  const now = new Date().toISOString();
   const account: CoachAccount = {
     id: newId("ca"),
     username,
     passwordHash: hashPassword(password),
     displayName,
     coachId,
-    createdAt: new Date().toISOString(),
+    specialty: "",
+    achievements: "",
+    styleTagline: "",
+    typicalReplyWindow: "",
+    createdAt: now,
+    updatedAt: now,
   };
   db.accounts.push(account);
   save(db);
   return {
     ok: true,
-    account: {
-      id: account.id,
-      username: account.username,
-      displayName: account.displayName,
-      coachId: account.coachId,
-      createdAt: account.createdAt,
-    },
+    account: toPublicAccount(account),
   };
 }
 
@@ -169,13 +222,7 @@ export function loginCoach(usernameRaw: string, password: string) {
   return {
     ok: true as const,
     token,
-    account: {
-      id: account.id,
-      username: account.username,
-      displayName: account.displayName,
-      coachId: account.coachId,
-      createdAt: account.createdAt,
-    },
+    account: toPublicAccount(account),
   };
 }
 
@@ -187,12 +234,60 @@ export function sessionAccount(token: string | undefined | null) {
   if (!sess || new Date(sess.expiresAt) <= new Date()) return null;
   const account = db.accounts.find((a) => a.id === sess.accountId);
   if (!account) return null;
+  return toPublicAccount(account);
+}
+
+export function updateCoachIntro(
+  accountId: string,
+  input: {
+    displayName?: string;
+    specialty?: string;
+    achievements?: string;
+    styleTagline?: string;
+    typicalReplyWindow?: string;
+  },
+):
+  | { ok: true; account: ReturnType<typeof toPublicAccount> }
+  | { ok: false; error: string } {
+  const db = load();
+  const idx = db.accounts.findIndex((a) => a.id === accountId);
+  if (idx < 0) return { ok: false, error: "账号不存在" };
+  const current = db.accounts[idx];
+  const displayName =
+    input.displayName != null ? String(input.displayName).trim().slice(0, 40) : current.displayName;
+  if (!displayName) return { ok: false, error: "请填写显示名" };
+  const intro = normalizeIntroFields({
+    specialty: input.specialty != null ? input.specialty : current.specialty,
+    achievements: input.achievements != null ? input.achievements : current.achievements,
+    styleTagline: input.styleTagline != null ? input.styleTagline : current.styleTagline,
+    typicalReplyWindow:
+      input.typicalReplyWindow != null ? input.typicalReplyWindow : current.typicalReplyWindow,
+  });
+  const updated: CoachAccount = {
+    ...current,
+    ...intro,
+    displayName,
+    updatedAt: new Date().toISOString(),
+  };
+  db.accounts[idx] = updated;
+  save(db);
+  return { ok: true, account: toPublicAccount(updated) };
+}
+
+export function publicIntroByCoachId(coachIdRaw: string): CoachPublicIntro | null {
+  const coachId = String(coachIdRaw || "").trim();
+  if (!coachId) return null;
+  const account = load().accounts.find((a) => a.coachId === coachId);
+  if (!account) return null;
+  const pub = toPublicAccount(account);
   return {
-    id: account.id,
-    username: account.username,
-    displayName: account.displayName,
-    coachId: account.coachId,
-    createdAt: account.createdAt,
+    coachId: pub.coachId,
+    displayName: pub.displayName,
+    specialty: pub.specialty,
+    achievements: pub.achievements,
+    styleTagline: pub.styleTagline,
+    typicalReplyWindow: pub.typicalReplyWindow,
+    updatedAt: pub.updatedAt,
   };
 }
 

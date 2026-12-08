@@ -19,6 +19,8 @@ npm run dev
 
 默认种子：用户名 `nange` · `coachId=nan_ge`（南哥目录）。
 
+登录后 **我的介绍**：编辑特长/认证、成绩履历、回复时间；写入本地 JSON，并在同机时镜像到 `/opt/tennis-ai/.data/coach-publish.json`（学员侧卡片）。
+
 ## Offbox 打包（禁止在主站构建）
 
 ```bash

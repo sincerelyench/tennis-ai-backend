@@ -11,6 +11,10 @@ CREATE TABLE IF NOT EXISTS coach_accounts (
   display_name    TEXT NOT NULL,
   coach_id        TEXT NOT NULL,
   -- 目录 coachId，如 nan_ge / xu_shudong；不要求对应 users.phone
+  specialty       TEXT NOT NULL DEFAULT '',
+  achievements    TEXT NOT NULL DEFAULT '',
+  style_tagline   TEXT NOT NULL DEFAULT '',
+  typical_reply_window TEXT NOT NULL DEFAULT '',
   created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

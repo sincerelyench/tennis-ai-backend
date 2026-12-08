@@ -21,3 +21,13 @@ export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
   });
   return (await res.json()) as T;
 }
+
+export async function apiPut<T>(path: string, body?: unknown): Promise<T> {
+  const res = await fetch(apiUrl(path), {
+    method: "PUT",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: body != null ? JSON.stringify(body) : undefined,
+  });
+  return (await res.json()) as T;
+}

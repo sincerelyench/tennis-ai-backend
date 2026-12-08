@@ -12,12 +12,15 @@ export async function POST(request: Request) {
   const result = loginCoach(String(body.username || ""), String(body.password || ""));
   if (!result.ok) return json({ error: result.error }, 401);
 
-  return new Response(JSON.stringify({ ok: true, account: result.account }), {
-    status: 200,
-    headers: {
-      "Content-Type": "application/json",
-      "Cache-Control": "no-store",
-      "Set-Cookie": setSessionCookie(result.token),
+  return new Response(
+    JSON.stringify({ ok: true, account: result.account, token: result.token }),
+    {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        "Set-Cookie": setSessionCookie(result.token),
+      },
     },
-  });
+  );
 }

@@ -53,13 +53,19 @@ async function main() {
     console.log("seed: nange / nan_ge already present");
     return;
   }
+  const now = new Date().toISOString();
   const account = {
     id: newId("ca"),
     username: "nange",
     passwordHash: hashPassword(password),
     displayName: "南哥",
     coachId: "nan_ge",
-    createdAt: new Date().toISOString(),
+    specialty: "T立方最佳教练员",
+    achievements: "",
+    styleTagline: "",
+    typicalReplyWindow: "一般 24 小时内回复",
+    createdAt: now,
+    updatedAt: now,
   };
   db.accounts = db.accounts || [];
   db.accounts.push(account);
