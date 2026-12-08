@@ -1,0 +1,16 @@
+ZQ-194 · 真人教练城市筛选（叠在 ZQ-193 compose-first 之上）
+
+Web / APK / IPA：同源 Next 教练 Tab（WebView），随 /opt/tennis-ai 异机构建产物更新。
+
+微信小程序：内嵌 H5（pages/web）走同一套 /tennis API 与 UI。
+请将本次网页发布后的行为在燕青本机目录同步验证：
+
+  /Users/yanqing/Downloads/mp-weixin
+
+不要只更新 zip 当完成。本 kit 无独立 wxml 差分（WebView 壳）。
+
+验收要点：
+- 真人列表/多选/留言弹窗按城市过滤；默认用户城（自选/资料/IP，与排行榜同源）
+- 可改选其他城市；中文仅中国城市
+- AI 教练路径不按城市过滤、始终可用
+- 仍为 compose-first：先写/传视频 → 多选或全选 → 上传进度 → 成功文案；发 N 扣 N
