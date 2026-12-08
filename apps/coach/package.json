@@ -7,7 +7,8 @@
     "dev": "next dev -p 43128",
     "build": "next build",
     "start": "next start -H 127.0.0.1 -p 43128",
-    "seed": "node scripts/seed-nange.mjs"
+    "seed": "node scripts/seed-nange.mjs",
+    "seed:admin": "node scripts/seed-admin.mjs"
   },
   "dependencies": {
     "next": "^15.5.4",

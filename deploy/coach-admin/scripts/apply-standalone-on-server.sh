@@ -89,6 +89,7 @@ mkdir -p "$ROOT/.data"
 cp -n "$STAGE/meta/001_coach_accounts.sql" "$ROOT/001_coach_accounts.sql" 2>/dev/null || \
   cp "$STAGE/meta/001_coach_accounts.sql" "$ROOT/001_coach_accounts.sql"
 cp "$STAGE/meta/seed-nange.mjs" "$ROOT/seed-nange.mjs"
+cp "$STAGE/meta/seed-admin.mjs" "$ROOT/seed-admin.mjs" 2>/dev/null || true
 echo "$(cat "$STAGE/BUILD_ID")" > "$ROOT/BUILD_ID"
 echo "$SERVER_REL" > "$ROOT/SERVER_JS_REL"
 
@@ -124,13 +125,16 @@ EOF
   systemctl --no-pager --full status coach-admin.service || true
 fi
 
-# Seed nange if data empty (password from .env — do not echo)
+# Seed from .env only (never echo passwords)
 if [[ -f "$ROOT/.env" ]]; then
   set -a
   # shellcheck disable=SC1090
   source "$ROOT/.env"
   set +a
-  if [[ -n "${COACH_SEED_PASSWORD:-}" ]]; then
+  if [[ -n "${COACH_ADMIN_PASSWORD:-}" && -f "$ROOT/seed-admin.mjs" ]]; then
+    COACH_DATA_DIR="$ROOT/.data" node "$ROOT/seed-admin.mjs" || true
+  fi
+  if [[ -n "${COACH_SEED_PASSWORD:-}" && -f "$ROOT/seed-nange.mjs" ]]; then
     COACH_DATA_DIR="$ROOT/.data" node "$ROOT/seed-nange.mjs" || true
   fi
 fi

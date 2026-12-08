@@ -1,9 +1,13 @@
 import { json, requireCoach } from "@/lib/auth-http";
+import { canUseCoachMain } from "@/lib/auth-gates";
 import { sendReply } from "@/lib/upstream";
 
 export async function POST(request: Request) {
   const { account } = await requireCoach(request);
   if (!account) return json({ error: "请先登录" }, 401);
+  if (!canUseCoachMain(account)) {
+    return json({ error: "认证通过后才能回复", next: "/status" }, 403);
+  }
 
   let body: {
     text?: string;

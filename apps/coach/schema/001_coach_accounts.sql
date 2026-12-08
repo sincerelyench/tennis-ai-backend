@@ -10,7 +10,19 @@ CREATE TABLE IF NOT EXISTS coach_accounts (
   password_hash   TEXT NOT NULL,
   display_name    TEXT NOT NULL,
   coach_id        TEXT NOT NULL,
-  -- 目录 coachId，如 nan_ge / xu_shudong；不要求对应 users.phone
+  -- 内部 coachId（注册时系统分配，非目录自选）
+  role            TEXT NOT NULL DEFAULT 'coach'
+                    CHECK (role IN ('coach', 'admin')),
+  cert_status     TEXT NOT NULL DEFAULT 'pending'
+                    CHECK (cert_status IN ('pending', 'certified', 'rejected')),
+  city            TEXT NOT NULL DEFAULT '',
+  area            TEXT NOT NULL DEFAULT '',
+  nearest_court   TEXT NOT NULL DEFAULT '',
+  bio             TEXT NOT NULL DEFAULT '',
+  certificates_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  review_note     TEXT NOT NULL DEFAULT '',
+  reviewed_at     TIMESTAMPTZ,
+  reviewed_by     TEXT NOT NULL DEFAULT '',
   specialty       TEXT NOT NULL DEFAULT '',
   achievements    TEXT NOT NULL DEFAULT '',
   style_tagline   TEXT NOT NULL DEFAULT '',
@@ -20,6 +32,7 @@ CREATE TABLE IF NOT EXISTS coach_accounts (
 );
 
 CREATE INDEX IF NOT EXISTS coach_accounts_coach_id_idx ON coach_accounts (coach_id);
+CREATE INDEX IF NOT EXISTS coach_accounts_cert_status_idx ON coach_accounts (cert_status);
 
 CREATE TABLE IF NOT EXISTS coach_sessions (
   token           TEXT PRIMARY KEY,
@@ -30,7 +43,6 @@ CREATE TABLE IF NOT EXISTS coach_sessions (
 
 CREATE INDEX IF NOT EXISTS coach_sessions_account_idx ON coach_sessions (coach_account_id);
 
--- 约练：教练发起；费用由学员决定（fee_* 可空直至学员回填）
 CREATE TABLE IF NOT EXISTS coach_practice_invites (
   id              BIGSERIAL PRIMARY KEY,
   coach_account_id BIGINT NOT NULL REFERENCES coach_accounts (id) ON DELETE CASCADE,
@@ -50,7 +62,6 @@ CREATE TABLE IF NOT EXISTS coach_practice_invites (
 CREATE INDEX IF NOT EXISTS coach_practice_invites_coach_idx
   ON coach_practice_invites (coach_id, created_at DESC);
 
--- 看板 stub：满意/反馈
 CREATE TABLE IF NOT EXISTS coach_feedback (
   id              BIGSERIAL PRIMARY KEY,
   coach_id        TEXT NOT NULL,

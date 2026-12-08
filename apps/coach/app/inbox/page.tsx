@@ -8,6 +8,19 @@ import { apiGet, apiPost, apiUrl } from "@/lib/client-api";
 type Account = {
   displayName: string;
   coachId: string;
+  role: string;
+  certStatus: string;
+};
+
+type Card = {
+  studentKey: string;
+  studentLabel: string;
+  studentLevel: string;
+  studentProfile: string;
+  latestText: string;
+  latestAt: string;
+  pendingCount: number;
+  videoUrl?: string;
 };
 
 type Msg = {
@@ -18,6 +31,8 @@ type Msg = {
   fromName?: string;
   studentKey?: string;
   studentLabel?: string;
+  studentLevel?: string;
+  studentProfile?: string;
   kind?: string;
   status?: string;
   videoUrl?: string;
@@ -27,6 +42,7 @@ type Msg = {
 export default function InboxPage() {
   const router = useRouter();
   const [account, setAccount] = useState<Account | null>(null);
+  const [cards, setCards] = useState<Card[]>([]);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [source, setSource] = useState("");
   const [warning, setWarning] = useState("");
@@ -43,12 +59,30 @@ export default function InboxPage() {
       router.replace("/login");
       return;
     }
+    if (sess.account.role === "admin") {
+      router.replace("/admin");
+      return;
+    }
+    if (sess.account.certStatus !== "certified") {
+      router.replace("/status");
+      return;
+    }
     setAccount(sess.account);
     const inbox = await apiGet<{
+      ok?: boolean;
+      error?: string;
+      cards?: Card[];
       messages?: Msg[];
       source?: string;
       warning?: string;
+      next?: string;
     }>("/api/inbox");
+    if (!inbox.ok) {
+      if (inbox.next) router.replace(inbox.next);
+      setError(inbox.error || "加载失败");
+      return;
+    }
+    setCards(inbox.cards || []);
     setMessages(inbox.messages || []);
     setSource(inbox.source || "");
     setWarning(inbox.warning || "");
@@ -100,7 +134,7 @@ export default function InboxPage() {
 
   async function invitePractice() {
     if (!selectedKey) {
-      setError("请先点选一条学员留言，再发起约练");
+      setError("请先选择一位学员");
       return;
     }
     setBusy(true);
@@ -126,67 +160,75 @@ export default function InboxPage() {
     );
   }
 
-  const threadKeys = Array.from(
-    new Set(
-      messages
-        .map((m) => m.studentKey || (m.from === "student" ? m.id : ""))
-        .filter(Boolean),
-    ),
-  );
+  const threadMessages = messages
+    .filter((m) => !selectedKey || m.studentKey === selectedKey || (!m.studentKey && m.from === "coach"))
+    .slice()
+    .reverse();
 
   return (
     <main className="shell">
       <p className="sub" style={{ marginBottom: 4 }}>
         涨球乐 · {account.coachId}
       </p>
-      <h1 className="brand">收件箱</h1>
+      <h1 className="brand">学员留言</h1>
       <p className="sub">
-        来源 {source || "—"}
+        发给你的全部用户消息
+        {source ? ` · 来源 ${source}` : ""}
         {warning ? ` · ${warning}` : ""}
       </p>
       <CoachNav name={account.displayName} />
 
       <div className="panel">
-        <div className="row" style={{ marginBottom: 12 }}>
-          <span className="sub" style={{ margin: 0 }}>
-            学员线程
-          </span>
-          {threadKeys.map((k) => {
-            const sample = messages.find((m) => m.studentKey === k);
-            const label = sample?.studentLabel || sample?.fromName || k;
-            return (
-              <button
-                key={k}
-                type="button"
-                className="btn secondary"
-                onClick={() => {
-                  setSelectedKey(k);
-                  setSelectedLabel(label);
-                }}
-                style={
-                  selectedKey === k
-                    ? { background: "var(--accent)", color: "var(--accent-ink)" }
-                    : undefined
-                }
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
+        <h2 style={{ marginTop: 0, fontFamily: "var(--font-display)", fontSize: "1.2rem" }}>
+          消息列表
+        </h2>
+        {!cards.length ? <p className="sub">暂无学员留言</p> : null}
+        {cards.map((c) => (
+          <button
+            key={c.studentKey}
+            type="button"
+            className="msg"
+            style={{
+              display: "block",
+              width: "100%",
+              textAlign: "left",
+              background: selectedKey === c.studentKey ? "rgba(200,245,96,0.08)" : "transparent",
+              border: 0,
+              color: "inherit",
+              cursor: "pointer",
+              padding: "14px 0",
+            }}
+            onClick={() => {
+              setSelectedKey(c.studentKey);
+              setSelectedLabel(c.studentLabel);
+            }}
+          >
+            <div className="meta">
+              {c.studentLabel}
+              {c.studentLevel ? <span className="badge">水平 {c.studentLevel}</span> : null}
+              {c.pendingCount ? <span className="badge pending">待回复 {c.pendingCount}</span> : null}
+            </div>
+            {c.studentProfile ? <p className="sub" style={{ margin: "4px 0" }}>{c.studentProfile}</p> : null}
+            <div>{c.latestText}</div>
+            <div className="meta" style={{ marginTop: 6 }}>
+              {new Date(c.latestAt).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" })}
+            </div>
+          </button>
+        ))}
+      </div>
 
-        <div>
-          {messages
-            .filter((m) => !selectedKey || m.studentKey === selectedKey || (!m.studentKey && m.from === "coach"))
-            .slice()
-            .reverse()
-            .map((m) => (
+      {selectedKey ? (
+        <>
+          <div className="panel">
+            <h2 style={{ marginTop: 0, fontFamily: "var(--font-display)", fontSize: "1.2rem" }}>
+              与 {selectedLabel} 的对话
+            </h2>
+            {threadMessages.map((m) => (
               <article key={m.id} className="msg">
                 <div className="meta">
                   {m.from === "student" ? "学员" : "教练"} · {m.fromName || "—"} ·{" "}
                   {new Date(m.at).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" })}
                   {m.status === "pending" ? <span className="badge pending">待回复</span> : null}
-                  {m.kind ? <span className="badge">{m.kind}</span> : null}
                 </div>
                 <div>{m.text}</div>
                 {m.videoUrl ? (
@@ -196,52 +238,51 @@ export default function InboxPage() {
                 ) : null}
               </article>
             ))}
-          {!messages.length ? <p className="sub">暂无留言</p> : null}
-        </div>
-      </div>
+          </div>
 
-      <form className="panel" onSubmit={onReply}>
-        <h2 style={{ marginTop: 0, fontFamily: "var(--font-display)" }}>回复</h2>
-        <label>
-          文字
-          <textarea
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="指导要点…"
-          />
-        </label>
-        <label>
-          视频 URL（可选）
-          <input
-            value={videoUrl}
-            onChange={(e) => setVideoUrl(e.target.value)}
-            placeholder="https://… 或上传后自动填入"
-          />
-        </label>
-        <label>
-          上传自己的视频
-          <input
-            type="file"
-            accept="video/*"
-            onChange={(e) => void onUpload(e.target.files?.[0] || null)}
-          />
-        </label>
-        {error ? <p className="err">{error}</p> : null}
-        <div className="row">
-          <button className="btn" type="submit" disabled={busy}>
-            发送回复
-          </button>
-          <button
-            className="btn secondary"
-            type="button"
-            disabled={busy}
-            onClick={() => void invitePractice()}
-          >
-            约练（费用由学员定）
-          </button>
-        </div>
-        <p className="sub">约练不设教练报价；场地/课时费由学员决定后回填。</p>
-      </form>
+          <form className="panel" onSubmit={(e) => void onReply(e)}>
+            <h2 style={{ marginTop: 0, fontFamily: "var(--font-display)" }}>回复</h2>
+            <label>
+              文字
+              <textarea
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder="指导要点…"
+              />
+            </label>
+            <label>
+              视频 URL（可选）
+              <input
+                value={videoUrl}
+                onChange={(e) => setVideoUrl(e.target.value)}
+                placeholder="https://… 或上传后自动填入"
+              />
+            </label>
+            <label>
+              上传自己的视频
+              <input
+                type="file"
+                accept="video/*"
+                onChange={(e) => void onUpload(e.target.files?.[0] || null)}
+              />
+            </label>
+            {error ? <p className="err">{error}</p> : null}
+            <div className="row">
+              <button className="btn" type="submit" disabled={busy}>
+                发送回复
+              </button>
+              <button
+                className="btn secondary"
+                type="button"
+                disabled={busy}
+                onClick={() => void invitePractice()}
+              >
+                约练（费用由学员定）
+              </button>
+            </div>
+          </form>
+        </>
+      ) : null}
     </main>
   );
 }

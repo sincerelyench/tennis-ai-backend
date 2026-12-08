@@ -67,6 +67,7 @@ fi
 mkdir -p "$STAGE/meta"
 cp "$APP/schema/001_coach_accounts.sql" "$STAGE/meta/"
 cp "$APP/scripts/seed-nange.mjs" "$STAGE/meta/"
+cp "$APP/scripts/seed-admin.mjs" "$STAGE/meta/"
 cp "$APP/.env.example" "$STAGE/meta/"
 echo "$(cat "$APP/.next/BUILD_ID")" > "$STAGE/BUILD_ID"
 # record where server.js lives relative to STAGE/app

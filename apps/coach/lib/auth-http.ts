@@ -30,6 +30,13 @@ export async function requireCoach(request?: Request) {
   return { account, token };
 }
 
+function cookieSecureEnabled() {
+  // Do NOT key off NODE_ENV — next build inlines it as "production" and breaks
+  // local http:// cookie jars. Prod .env should set COACH_COOKIE_SECURE=1.
+  const flag = String(process.env.COACH_COOKIE_SECURE || "").trim().toLowerCase();
+  return flag === "1" || flag === "true" || flag === "yes";
+}
+
 export function setSessionCookie(token: string) {
   const path = basePath() || "/";
   const parts = [
@@ -39,7 +46,7 @@ export function setSessionCookie(token: string) {
     "SameSite=Lax",
     "Max-Age=" + String(30 * 24 * 3600),
   ];
-  if (process.env.NODE_ENV === "production") parts.push("Secure");
+  if (cookieSecureEnabled()) parts.push("Secure");
   return parts.join("; ");
 }
 

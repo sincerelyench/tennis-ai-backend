@@ -7,12 +7,33 @@ import path from "path";
 import { dataDir } from "./paths";
 import { hashPassword, newId, newToken, verifyPassword } from "./crypto";
 
+export type CoachRole = "coach" | "admin";
+export type CertStatus = "pending" | "certified" | "rejected";
+
+export type CertFile = {
+  url: string;
+  name: string;
+  uploadedAt: string;
+};
+
 export type CoachAccount = {
   id: string;
   username: string;
   passwordHash: string;
   displayName: string;
+  /** Internal id — assigned by system, never chosen from catalog on register */
   coachId: string;
+  role: CoachRole;
+  /** Certification pipeline for coaches (admins ignore) */
+  certStatus: CertStatus;
+  city: string;
+  area: string;
+  nearestCourt: string;
+  bio: string;
+  certificates: CertFile[];
+  reviewNote: string;
+  reviewedAt: string;
+  reviewedBy: string;
   /** 学员侧卡片名下特长/认证介绍（可多行） */
   specialty: string;
   /** 成绩履历（可多行） */
@@ -32,6 +53,11 @@ export type CoachPublicIntro = {
   achievements: string;
   styleTagline: string;
   typicalReplyWindow: string;
+  city: string;
+  area: string;
+  nearestCourt: string;
+  bio: string;
+  certStatus: CertStatus;
   updatedAt: string;
 };
 
@@ -44,21 +70,85 @@ function normalizeIntroFields(input: Partial<CoachAccount> | null | undefined) {
   };
 }
 
-function toPublicAccount(account: CoachAccount) {
-  const intro = normalizeIntroFields(account);
+function normalizeLocation(input: Partial<CoachAccount> | null | undefined) {
+  return {
+    city: String(input?.city || "").trim().slice(0, 40),
+    area: String(input?.area || "").trim().slice(0, 80),
+    nearestCourt: String(input?.nearestCourt || "").trim().slice(0, 120),
+    bio: String(input?.bio || "").trim().slice(0, 2000),
+  };
+}
+
+function normalizeCerts(raw: unknown): CertFile[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((c) => {
+      const row = c as Partial<CertFile>;
+      return {
+        url: String(row.url || "").trim(),
+        name: String(row.name || "").trim().slice(0, 120),
+        uploadedAt: String(row.uploadedAt || new Date().toISOString()),
+      };
+    })
+    .filter((c) => c.url);
+}
+
+function hydrateAccount(a: Partial<CoachAccount>): CoachAccount {
+  const intro = normalizeIntroFields(a);
+  const loc = normalizeLocation(a);
+  const role: CoachRole = a.role === "admin" ? "admin" : "coach";
+  let certStatus: CertStatus = "pending";
+  if (role === "admin") certStatus = "certified";
+  else if (a.certStatus === "certified" || a.certStatus === "rejected") {
+    certStatus = a.certStatus;
+  } else if (!a.certStatus && a.coachId === "nan_ge") {
+    // legacy seed coach treated as certified
+    certStatus = "certified";
+  }
+  return {
+    id: String(a.id || newId("ca")),
+    username: String(a.username || ""),
+    passwordHash: String(a.passwordHash || ""),
+    displayName: String(a.displayName || ""),
+    coachId: String(a.coachId || ""),
+    role,
+    certStatus,
+    ...loc,
+    certificates: normalizeCerts(a.certificates),
+    reviewNote: String(a.reviewNote || ""),
+    reviewedAt: String(a.reviewedAt || ""),
+    reviewedBy: String(a.reviewedBy || ""),
+    ...intro,
+    createdAt: String(a.createdAt || new Date().toISOString()),
+    updatedAt: String(a.updatedAt || a.createdAt || new Date().toISOString()),
+  };
+}
+
+export function toPublicAccount(account: CoachAccount) {
   return {
     id: account.id,
     username: account.username,
     displayName: account.displayName,
     coachId: account.coachId,
-    specialty: intro.specialty,
-    achievements: intro.achievements,
-    styleTagline: intro.styleTagline,
-    typicalReplyWindow: intro.typicalReplyWindow,
+    role: account.role,
+    certStatus: account.certStatus,
+    city: account.city,
+    area: account.area,
+    nearestCourt: account.nearestCourt,
+    bio: account.bio,
+    certificates: account.certificates,
+    reviewNote: account.reviewNote,
+    reviewedAt: account.reviewedAt,
+    specialty: account.specialty,
+    achievements: account.achievements,
+    styleTagline: account.styleTagline,
+    typicalReplyWindow: account.typicalReplyWindow,
     createdAt: account.createdAt,
     updatedAt: account.updatedAt || account.createdAt,
   };
 }
+
+export type PublicCoachAccount = ReturnType<typeof toPublicAccount>;
 
 export type CoachSession = {
   token: string;
@@ -75,6 +165,9 @@ export type BoardMessage = {
   fromName?: string;
   studentKey?: string;
   studentLabel?: string;
+  /** Optional player level / situation for inbox cards */
+  studentLevel?: string;
+  studentProfile?: string;
   kind?: "video-guidance" | "note" | "guidance" | "practice-invite";
   status?: "pending" | "replied";
   videoUrl?: string;
@@ -134,14 +227,7 @@ function load(): Db {
       ...empty(),
       ...parsed,
       accounts: Array.isArray(parsed.accounts)
-        ? parsed.accounts.map((a) => {
-            const intro = normalizeIntroFields(a);
-            return {
-              ...a,
-              ...intro,
-              updatedAt: String(a.updatedAt || a.createdAt || new Date().toISOString()),
-            };
-          })
+        ? parsed.accounts.map((a) => hydrateAccount(a))
         : [],
       sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
       messages: Array.isArray(parsed.messages) ? parsed.messages : [],
@@ -161,24 +247,44 @@ function save(db: Db) {
   writeFileSync(filePath(), JSON.stringify(db, null, 2), "utf8");
 }
 
+/** Collapse spaces; case-insensitive login keys. */
 export function normalizeUsername(raw: string) {
-  return String(raw || "").trim().toLowerCase();
+  return String(raw || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+function assignInternalCoachId(username: string) {
+  const slug = username.replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "coach";
+  return `c_${slug}_${newId("id").slice(-6)}`;
 }
 
 export function registerCoach(input: {
   username: string;
   password: string;
   displayName: string;
-  coachId: string;
-}): { ok: true; account: Omit<CoachAccount, "passwordHash"> } | { ok: false; error: string } {
+  city: string;
+  area: string;
+  nearestCourt: string;
+  bio: string;
+  certificates?: CertFile[];
+  /** Ignored if provided — catalog picker removed; internal assign only */
+  coachId?: string;
+}): { ok: true; account: PublicCoachAccount } | { ok: false; error: string } {
   const username = normalizeUsername(input.username);
   const password = String(input.password || "");
-  const displayName = String(input.displayName || "").trim();
-  const coachId = String(input.coachId || "").trim();
+  const displayName = String(input.displayName || "").trim().slice(0, 40);
+  const loc = normalizeLocation(input);
   if (!username || username.length < 2) return { ok: false, error: "用户名太短" };
   if (password.length < 4) return { ok: false, error: "密码至少 4 位" };
   if (!displayName) return { ok: false, error: "请填写显示名" };
-  if (!coachId) return { ok: false, error: "请填写 coachId（如 nan_ge）" };
+  if (!loc.city) return { ok: false, error: "请填写城市" };
+  if (!loc.area) return { ok: false, error: "请填写所在区域" };
+  if (!loc.nearestCourt) return { ok: false, error: "请填写最近的球场" };
+  if (!loc.bio) return { ok: false, error: "请填写简介" };
+  const certificates = normalizeCerts(input.certificates);
+  if (!certificates.length) return { ok: false, error: "请上传至少一份证书" };
 
   const db = load();
   if (db.accounts.some((a) => a.username === username)) {
@@ -191,7 +297,14 @@ export function registerCoach(input: {
     username,
     passwordHash: hashPassword(password),
     displayName,
-    coachId,
+    coachId: assignInternalCoachId(username),
+    role: "coach",
+    certStatus: "pending",
+    ...loc,
+    certificates,
+    reviewNote: "",
+    reviewedAt: "",
+    reviewedBy: "",
     specialty: "",
     achievements: "",
     styleTagline: "",
@@ -201,10 +314,7 @@ export function registerCoach(input: {
   };
   db.accounts.push(account);
   save(db);
-  return {
-    ok: true,
-    account: toPublicAccount(account),
-  };
+  return { ok: true, account: toPublicAccount(account) };
 }
 
 export function loginCoach(usernameRaw: string, password: string) {
@@ -216,7 +326,9 @@ export function loginCoach(usernameRaw: string, password: string) {
   }
   const token = newToken();
   const expiresAt = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString();
-  db.sessions = db.sessions.filter((s) => s.accountId !== account.id && new Date(s.expiresAt) > new Date());
+  db.sessions = db.sessions.filter(
+    (s) => s.accountId !== account.id && new Date(s.expiresAt) > new Date(),
+  );
   db.sessions.push({ token, accountId: account.id, expiresAt });
   save(db);
   return {
@@ -245,27 +357,44 @@ export function updateCoachIntro(
     achievements?: string;
     styleTagline?: string;
     typicalReplyWindow?: string;
+    city?: string;
+    area?: string;
+    nearestCourt?: string;
+    bio?: string;
+    certificates?: CertFile[];
   },
-):
-  | { ok: true; account: ReturnType<typeof toPublicAccount> }
-  | { ok: false; error: string } {
+): { ok: true; account: PublicCoachAccount } | { ok: false; error: string } {
   const db = load();
   const idx = db.accounts.findIndex((a) => a.id === accountId);
   if (idx < 0) return { ok: false, error: "账号不存在" };
   const current = db.accounts[idx];
   const displayName =
-    input.displayName != null ? String(input.displayName).trim().slice(0, 40) : current.displayName;
+    input.displayName != null
+      ? String(input.displayName).trim().slice(0, 40)
+      : current.displayName;
   if (!displayName) return { ok: false, error: "请填写显示名" };
   const intro = normalizeIntroFields({
     specialty: input.specialty != null ? input.specialty : current.specialty,
     achievements: input.achievements != null ? input.achievements : current.achievements,
     styleTagline: input.styleTagline != null ? input.styleTagline : current.styleTagline,
     typicalReplyWindow:
-      input.typicalReplyWindow != null ? input.typicalReplyWindow : current.typicalReplyWindow,
+      input.typicalReplyWindow != null
+        ? input.typicalReplyWindow
+        : current.typicalReplyWindow,
   });
+  const loc = normalizeLocation({
+    city: input.city != null ? input.city : current.city,
+    area: input.area != null ? input.area : current.area,
+    nearestCourt: input.nearestCourt != null ? input.nearestCourt : current.nearestCourt,
+    bio: input.bio != null ? input.bio : current.bio,
+  });
+  const certificates =
+    input.certificates != null ? normalizeCerts(input.certificates) : current.certificates;
   const updated: CoachAccount = {
     ...current,
     ...intro,
+    ...loc,
+    certificates,
     displayName,
     updatedAt: new Date().toISOString(),
   };
@@ -287,8 +416,97 @@ export function publicIntroByCoachId(coachIdRaw: string): CoachPublicIntro | nul
     achievements: pub.achievements,
     styleTagline: pub.styleTagline,
     typicalReplyWindow: pub.typicalReplyWindow,
+    city: pub.city,
+    area: pub.area,
+    nearestCourt: pub.nearestCourt,
+    bio: pub.bio,
+    certStatus: pub.certStatus,
     updatedAt: pub.updatedAt,
   };
+}
+
+export function listPendingCoaches(): PublicCoachAccount[] {
+  return load()
+    .accounts.filter((a) => a.role === "coach" && a.certStatus === "pending")
+    .map(toPublicAccount)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+export function listReviewQueue(): PublicCoachAccount[] {
+  return load()
+    .accounts.filter((a) => a.role === "coach")
+    .map(toPublicAccount)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export function reviewCoachApplication(input: {
+  accountId: string;
+  decision: "certified" | "rejected";
+  note?: string;
+  adminUsername: string;
+}): { ok: true; account: PublicCoachAccount } | { ok: false; error: string } {
+  const db = load();
+  const idx = db.accounts.findIndex((a) => a.id === input.accountId);
+  if (idx < 0) return { ok: false, error: "账号不存在" };
+  const current = db.accounts[idx];
+  if (current.role === "admin") return { ok: false, error: "不能审核管理员" };
+  const updated: CoachAccount = {
+    ...current,
+    certStatus: input.decision,
+    reviewNote: String(input.note || "").trim().slice(0, 400),
+    reviewedAt: new Date().toISOString(),
+    reviewedBy: input.adminUsername,
+    updatedAt: new Date().toISOString(),
+  };
+  db.accounts[idx] = updated;
+  save(db);
+  return { ok: true, account: toPublicAccount(updated) };
+}
+
+/**
+ * Seed final admin from env only — never hardcode password in repo.
+ * COACH_ADMIN_USERNAME (default display "C YQ") + COACH_ADMIN_PASSWORD required.
+ */
+export function ensureSeedAdmin():
+  | { created: true }
+  | { created: false; error?: string } {
+  const password = String(process.env.COACH_ADMIN_PASSWORD || "").trim();
+  const displayName = String(process.env.COACH_ADMIN_USERNAME || "C YQ").trim() || "C YQ";
+  const username = normalizeUsername(displayName);
+  if (!password) {
+    return { created: false, error: "missing COACH_ADMIN_PASSWORD" };
+  }
+  const db = load();
+  if (db.accounts.some((a) => a.role === "admin" || a.username === username)) {
+    return { created: false };
+  }
+  const now = new Date().toISOString();
+  const account: CoachAccount = {
+    id: newId("ca"),
+    username,
+    passwordHash: hashPassword(password),
+    displayName,
+    coachId: "admin_cyq",
+    role: "admin",
+    certStatus: "certified",
+    city: "",
+    area: "",
+    nearestCourt: "",
+    bio: "涨球乐认证审核管理员",
+    certificates: [],
+    reviewNote: "",
+    reviewedAt: "",
+    reviewedBy: "",
+    specialty: "",
+    achievements: "",
+    styleTagline: "",
+    typicalReplyWindow: "",
+    createdAt: now,
+    updatedAt: now,
+  };
+  db.accounts.push(account);
+  save(db);
+  return { created: true };
 }
 
 export function logoutToken(token: string | undefined | null) {
@@ -306,6 +524,57 @@ export function listLocalMessages(coachId: string): BoardMessage[] {
     .sort((a, b) => a.at.localeCompare(b.at));
 }
 
+/** Student-originated threads for certified coach main inbox */
+export function listStudentInboxCards(coachId: string) {
+  const messages = listLocalMessages(coachId).filter((m) => m.from === "student");
+  const byKey = new Map<
+    string,
+    {
+      studentKey: string;
+      studentLabel: string;
+      studentLevel: string;
+      studentProfile: string;
+      latestText: string;
+      latestAt: string;
+      pendingCount: number;
+      videoUrl?: string;
+      messages: BoardMessage[];
+    }
+  >();
+  for (const m of messages) {
+    const key = String(m.studentKey || m.fromName || m.id).trim() || m.id;
+    const prev = byKey.get(key);
+    const label = m.studentLabel || m.fromName || key;
+    if (!prev) {
+      byKey.set(key, {
+        studentKey: key,
+        studentLabel: label,
+        studentLevel: m.studentLevel || "",
+        studentProfile: m.studentProfile || "",
+        latestText: m.text,
+        latestAt: m.at,
+        pendingCount: m.status === "pending" ? 1 : 0,
+        videoUrl: m.videoUrl,
+        messages: [m],
+      });
+    } else {
+      prev.messages.push(m);
+      if (m.at >= prev.latestAt) {
+        prev.latestAt = m.at;
+        prev.latestText = m.text;
+        if (m.videoUrl) prev.videoUrl = m.videoUrl;
+        if (m.studentLevel) prev.studentLevel = m.studentLevel;
+        if (m.studentProfile) prev.studentProfile = m.studentProfile;
+        if (m.studentLabel || m.fromName) {
+          prev.studentLabel = m.studentLabel || m.fromName || prev.studentLabel;
+        }
+      }
+      if (m.status === "pending") prev.pendingCount += 1;
+    }
+  }
+  return Array.from(byKey.values()).sort((a, b) => b.latestAt.localeCompare(a.latestAt));
+}
+
 export function postLocalMessage(input: Omit<BoardMessage, "id" | "at"> & { at?: string }) {
   const db = load();
   const msg: BoardMessage = {
@@ -317,7 +586,6 @@ export function postLocalMessage(input: Omit<BoardMessage, "id" | "at"> & { at?:
   db.messages.push(msg);
   if (msg.from === "coach") {
     db.replyCountByCoach[msg.coachId] = (db.replyCountByCoach[msg.coachId] || 0) + 1;
-    // mark pending student notes as replied
     for (const m of db.messages) {
       if (
         m.coachId === msg.coachId &&
@@ -339,13 +607,32 @@ export function ensureSeedNanGe(password: string) {
     return { created: false as const };
   }
   if (!password) return { created: false as const, error: "missing COACH_SEED_PASSWORD" };
-  registerCoach({
+  const now = new Date().toISOString();
+  const account: CoachAccount = {
+    id: newId("ca"),
     username: "nange",
-    password,
+    passwordHash: hashPassword(password),
     displayName: "南哥",
     coachId: "nan_ge",
-  });
-  // demo inbox sample (local only)
+    role: "coach",
+    certStatus: "certified",
+    city: "",
+    area: "",
+    nearestCourt: "",
+    bio: "T立方最佳教练员",
+    certificates: [],
+    reviewNote: "seed",
+    reviewedAt: now,
+    reviewedBy: "system",
+    specialty: "T立方最佳教练员",
+    achievements: "",
+    styleTagline: "",
+    typicalReplyWindow: "一般 24 小时内回复",
+    createdAt: now,
+    updatedAt: now,
+  };
+  db.accounts.push(account);
+  save(db);
   postLocalMessage({
     coachId: "nan_ge",
     from: "student",
@@ -353,6 +640,8 @@ export function ensureSeedNanGe(password: string) {
     fromName: "学员示例",
     studentKey: "demo-student",
     studentLabel: "学员示例",
+    studentLevel: "约 3.0",
+    studentProfile: "习惯底线对拉，想纠正击球点",
     kind: "video-guidance",
     status: "pending",
     videoUrl: "https://yqchen.blog/tennis/samples/demo.mp4",
@@ -416,4 +705,11 @@ export function statsForCoach(coachId: string) {
 
 export function publicAccount(account: ReturnType<typeof sessionAccount>) {
   return account;
+}
+
+/** Post-login destination by role / certStatus */
+export function homePathForAccount(account: PublicCoachAccount) {
+  if (account.role === "admin") return "/admin";
+  if (account.certStatus === "certified") return "/inbox";
+  return "/status";
 }

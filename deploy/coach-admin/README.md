@@ -33,10 +33,12 @@ bash deploy/coach-admin/scripts/mac-apply-offbox.sh outputs/coach-admin-standalo
 
 ## 环境
 
-`/opt/coach-admin/.env`（首次 apply 可从 example 生成；`COACH_SEED_PASSWORD` 由脚本写入**不打印**）：
+`/opt/coach-admin/.env`（首次 apply 可从 example 生成；密码类变量**勿打印**）：
 
 - `COACH_BASE_PATH=/coach`
-- `COACH_SEED_PASSWORD`（运维侧）
+- `COACH_COOKIE_SECURE=1`（HTTPS 生产必开）
+- `COACH_ADMIN_USERNAME` / `COACH_ADMIN_PASSWORD`（最终审核管理员种子）
+- 可选 `COACH_SEED_PASSWORD`（南哥等演示教练）
 - 可选 `COACH_UPSTREAM_BASE=https://yqchen.blog/tennis` + `COACH_UPSTREAM_TOKEN`
 
 ## 健康检查

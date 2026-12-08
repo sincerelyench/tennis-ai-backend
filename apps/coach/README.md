@@ -17,7 +17,12 @@ npm run dev
 # http://127.0.0.1:43128/coach/login
 ```
 
-默认种子：用户名 `nange` · `coachId=nan_ge`（南哥目录）。
+种子（密码只走环境变量，勿提交/勿贴聊天）：
+
+- `npm run seed:admin` — 需 `COACH_ADMIN_PASSWORD`（用户名默认 `C YQ`）
+- `npm run seed` — 可选南哥，需 `COACH_SEED_PASSWORD`
+
+注册无目录自选；审核通过前只能看 `/status`。管理员登录进 `/admin` 资格审核，不是收件箱。
 
 登录后 **我的介绍**：编辑特长/认证、成绩履历、回复时间；写入本地 JSON，并在同机时镜像到 `/opt/tennis-ai/.data/coach-publish.json`（学员侧卡片）。
 

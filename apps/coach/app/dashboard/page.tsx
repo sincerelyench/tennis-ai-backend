@@ -9,6 +9,8 @@ type Account = {
   displayName: string;
   coachId: string;
   username: string;
+  role: string;
+  certStatus: string;
 };
 
 type Stats = {
@@ -29,6 +31,14 @@ export default function DashboardPage() {
       const sess = await apiGet<{ ok?: boolean; account?: Account }>("/api/auth/session");
       if (!sess.ok || !sess.account) {
         router.replace("/login");
+        return;
+      }
+      if (sess.account.role === "admin") {
+        router.replace("/admin");
+        return;
+      }
+      if (sess.account.certStatus !== "certified") {
+        router.replace("/status");
         return;
       }
       setAccount(sess.account);
@@ -54,8 +64,8 @@ export default function DashboardPage() {
         Coach<span>.</span>
       </h1>
       <p className="sub">
-        {account.displayName} · 目录 {account.coachId}
-        {stats?.stub ? " · 看板数据为 stub，接入结算后替换" : ""}
+        {account.displayName} · {account.coachId}
+        {stats?.stub ? " · 看板 stub" : ""}
       </p>
       <CoachNav name={account.displayName} />
 

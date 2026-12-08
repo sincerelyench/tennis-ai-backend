@@ -15,7 +15,11 @@ export default function LoginPage() {
     setBusy(true);
     setError("");
     const fd = new FormData(e.currentTarget);
-    const data = await apiPost<{ ok?: boolean; error?: string }>("/api/auth/login", {
+    const data = await apiPost<{
+      ok?: boolean;
+      error?: string;
+      next?: string;
+    }>("/api/auth/login", {
       username: String(fd.get("username") || ""),
       password: String(fd.get("password") || ""),
     });
@@ -24,7 +28,7 @@ export default function LoginPage() {
       setError(data.error || "登录失败");
       return;
     }
-    router.push("/inbox");
+    router.push(data.next || "/status");
     router.refresh();
   }
 
@@ -36,12 +40,12 @@ export default function LoginPage() {
       <h1 className="brand">
         Coach<span>.</span>
       </h1>
-      <p className="sub">教练后台：查看学员留言与视频，回复指导，发起约练。</p>
+      <p className="sub">教练后台：认证审核通过后可回复学员留言与约练。</p>
 
       <form className="panel" style={{ marginTop: 28, maxWidth: 420 }} onSubmit={onSubmit}>
         <label>
           用户名
-          <input name="username" autoComplete="username" required placeholder="例如 nange" />
+          <input name="username" autoComplete="username" required />
         </label>
         <label>
           密码

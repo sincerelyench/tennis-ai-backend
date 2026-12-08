@@ -1,5 +1,5 @@
 import { json, setSessionCookie } from "@/lib/auth-http";
-import { loginCoach } from "@/lib/store";
+import { homePathForAccount, loginCoach } from "@/lib/store";
 
 export async function POST(request: Request) {
   let body: { username?: string; password?: string } = {};
@@ -13,7 +13,11 @@ export async function POST(request: Request) {
   if (!result.ok) return json({ error: result.error }, 401);
 
   return new Response(
-    JSON.stringify({ ok: true, account: result.account, token: result.token }),
+    JSON.stringify({
+      ok: true,
+      account: result.account,
+      next: homePathForAccount(result.account),
+    }),
     {
       status: 200,
       headers: {
