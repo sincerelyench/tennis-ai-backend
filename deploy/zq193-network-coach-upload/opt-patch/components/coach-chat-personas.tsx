@@ -3,7 +3,8 @@
 /**
  * ZQ-190 · Side-by-side 「AI 教练」+ 「真实网络教练」.
  * Not exclusive-only: both stay available; focus highlights the viewed thread.
- * Selected real coach must show (never sticky「无教练」).
+ * ZQ-193/194: browsing/city filter owned by city-filter worker; do not require pre-bind to message.
+ * Viewing a coach thread may still focus a name; messaging is compose-first + multi-select.
  * Draft CNY price tags only — no checkout.
  */
 
@@ -101,7 +102,7 @@ function copy(locale: Locale) {
       achievementsPending: "过往成绩待补充",
       networkHint: "离线留言",
       networkFocus: "查看中",
-      selectCoach: "选择真实教练",
+      selectCoach: "浏览真实教练",
       changeCoach: "更换",
       nonePick: "尚未选择",
       replyFallback: "一般 24 小时内回复",

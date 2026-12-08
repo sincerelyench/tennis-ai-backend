@@ -318,15 +318,24 @@ export function CoachView() {
       : "") ||
     readSelectedNetworkCoachId() ||
     "";
-  /** 「网络教练留言」仅在已选择真实网络教练时展示；空态选教练 CTA，选中后绝不显示「无教练」。 */
-  const hasNetworkCoach = Boolean(networkBoardTarget);
+  /**
+   * ZQ-193/194: 真人路径不再要求「先选定一位教练」。
+   * 有已发布真人即可撰写留言/传视频，发送前多选收件教练。
+   * networkBoardTarget 仅用于查看某教练线程回复，不作为发送门槛。
+   * 城市筛选 UI/API 由 ZQ-194（Coach city filter）主实现；本文件勿再推选用逻辑。
+   */
+  const hasPublishedNetworkCoaches = publishedCoaches.length > 0;
+  const hasNetworkCoach = hasPublishedNetworkCoaches; // compat alias for older gates
+  const focusedNetworkId = networkBoardTarget; // view-only focus
 
-  const coachBoardId = networkBoardTarget || "lin_kai";
+  const coachBoardId = focusedNetworkId || "lin_kai";
   const studentOptions = listStudentKeysForCoach(coachBoardId);
-  const networkPriceTier = COACH_PRICING_DRAFT[pricingTierForCoachId(networkBoardTarget)];
+  const networkPriceTier = COACH_PRICING_DRAFT[
+    pricingTierForCoachId(focusedNetworkId || publishedCoaches[0]?.coachId)
+  ];
   const aiPriceTier = COACH_PRICING_DRAFT.ai;
   const effectiveSendAi = sendBoth || sendToAi;
-  const effectiveSendNetwork = hasNetworkCoach && (sendBoth || sendToNetwork);
+  const effectiveSendNetwork = hasPublishedNetworkCoaches && (sendBoth || sendToNetwork);
 
   useEffect(() => {
     const q = readFreeQuota(quotaUserKey);
@@ -369,15 +378,16 @@ export function CoachView() {
     setError("");
     setSendFeedback("");
     setUploadPercent(null);
-    const defaults = modalCoachIds.length
-      ? modalCoachIds
-      : networkBoardTarget
-        ? [networkBoardTarget]
-        : publishedCoaches[0]?.coachId
-          ? [publishedCoaches[0].coachId]
-          : [];
-    setModalCoachIds(defaults);
+    // Compose-first: keep prior multi-select if any; otherwise start empty (user picks after writing).
     setMessageModalOpen(true);
+  }
+
+  function selectAllModalCoaches() {
+    setModalCoachIds(publishedCoaches.map((c) => c.coachId).filter(Boolean));
+  }
+
+  function clearModalCoaches() {
+    setModalCoachIds([]);
   }
 
   function closeMessageModal() {
@@ -619,11 +629,8 @@ export function CoachView() {
 
   function resolveNetworkTargets(explicit?: string[]): string[] {
     const fromExplicit = (explicit || []).map((id) => String(id || "").trim()).filter(Boolean);
-    if (fromExplicit.length) {
-      return [...new Set(fromExplicit.filter((id) => !isAiCoach(id)))];
-    }
-    if (networkBoardTarget && !isAiCoach(networkBoardTarget)) return [networkBoardTarget];
-    return [];
+    // Yanqing 2026-12-09: no implicit「当前选定教练」；只发用户勾选的收件人。
+    return [...new Set(fromExplicit.filter((id) => id && !isAiCoach(id)))];
   }
 
   function send(text: string) {
@@ -637,7 +644,8 @@ export function CoachView() {
       return;
     }
     if (wantNetwork && networkTargets.length === 0) {
-      setError(zh ? "请至少选择一位真实网络教练" : "Pick at least one network coach");
+      setError(zh ? "请先写内容，再多选/全选收件真实教练" : "Write first, then multi-select recipient coaches");
+      if (!messageModalOpen) openMessageModal();
       return;
     }
     if (wantNetwork && !wantAi) {
@@ -1426,8 +1434,8 @@ export function CoachView() {
             {pending && dialogMessages.length > 0 ? <LoadingState label={t("coach.reviewing")} /> : null}
           </div>
 
-          {/* Real coach offline thread — only when a real coach is selected (never「无教练」). */}
-          {hasNetworkCoach ? (
+          {/* Real coach offline thread — compose-first; focus a coach only to read replies. */}
+          {hasPublishedNetworkCoaches ? (
             <div
               className="space-y-2 rounded-lg border border-border bg-card px-3 py-3"
               data-dialog-network-notes="true"
@@ -1487,10 +1495,10 @@ export function CoachView() {
               )}
             </div>
           ) : (
-            <p className="text-xs text-muted-foreground" data-network-pick-hint="true">
+            <p className="text-xs text-muted-foreground" data-network-compose-first-hint="true">
               {zh
-                ? "选择真实网络教练后，可向其离线提问（选中后显示教练姓名，不会显示「无教练」）。"
-                : "Pick a network coach to ask offline (selected coach name shows — never「无教练」)."}
+                ? "先写留言或上传视频，再多选/全选收件真实教练（无需先「选定教练」）。城市筛选见教练列表。"
+                : "Write or attach a video first, then multi-select recipients (no coach pre-bind). City filter is on the coach list."}
             </p>
           )}
 
@@ -1598,28 +1606,28 @@ export function CoachView() {
               >
                 <p className="w-full text-[10px] text-muted-foreground">
                   {zh
-                    ? "可多选真实教练，同一条留言（含视频）分别送达；发 N 位扣 N 条真人免费额度。"
-                    : "Select multiple coaches; one note (and video) goes to each. N coaches cost N human free credits."}
+                    ? "先写留言/传视频，再多选或全选收件教练（不必先选定）；发 N 位扣 N 条真人免费额度。城市筛选见列表。"
+                    : "Write/attach first, then multi-select or select-all (no pre-bind). N coaches = N free credits. City filter on list."}
                 </p>
+                <div className="flex w-full flex-wrap gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => selectAllModalCoaches()}>
+                    {zh ? "全选" : "Select all"}
+                  </Button>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => clearModalCoaches()}>
+                    {zh ? "清空" : "Clear"}
+                  </Button>
+                </div>
                 {publishedCoaches.map((c) => {
-                  const checked =
-                    modalCoachIds.includes(c.coachId) ||
-                    (!modalCoachIds.length && c.coachId === networkBoardTarget);
+                  const checked = modalCoachIds.includes(c.coachId);
                   return (
                     <label key={c.coachId} className="inline-flex items-center gap-1.5 text-xs">
                       <input
                         type="checkbox"
                         checked={checked}
                         onChange={() => {
-                          const base =
-                            modalCoachIds.length > 0
-                              ? modalCoachIds
-                              : networkBoardTarget
-                                ? [networkBoardTarget]
-                                : [];
-                          const next = base.includes(c.coachId)
-                            ? base.filter((id) => id !== c.coachId)
-                            : [...base, c.coachId];
+                          const next = checked
+                            ? modalCoachIds.filter((id) => id !== c.coachId)
+                            : [...modalCoachIds, c.coachId];
                           setModalCoachIds(next);
                           if (next.length && !sendToNetwork && !sendBoth) setSendToNetwork(true);
                         }}
@@ -1766,35 +1774,21 @@ export function CoachView() {
                 <p className="text-base font-semibold">{zh ? "给真实教练留言" : "Message coaches"}</p>
                 <p className="text-xs text-muted-foreground">
                   {zh
-                    ? "可多选教练；同一内容（含视频）分别送达。有回复时按教练分别查看。"
-                    : "Multi-select coaches; same note/video to each. Replies show per coach."}
+                    ? "先写留言/传视频，再多选或全选收件教练（无需先选定教练）。城市筛选由教练列表提供。"
+                    : "Write/attach first, then multi-select or select-all recipients (no pre-bind). City filter is on the list."}
                 </p>
               </div>
               <Button type="button" variant="ghost" size="sm" disabled={attachBusy} onClick={() => closeMessageModal()}>
                 {zh ? "关闭" : "Close"}
               </Button>
             </div>
-            <div className="mb-3 flex flex-wrap gap-2" data-modal-coach-targets="true">
-              {publishedCoaches.map((c) => (
-                <label key={c.coachId} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs">
-                  <input
-                    type="checkbox"
-                    checked={modalCoachIds.includes(c.coachId)}
-                    onChange={() => toggleModalCoach(c.coachId)}
-                  />
-                  <span>{c.displayName}</span>
-                </label>
-              ))}
-              {!publishedCoaches.length ? (
-                <p className="text-xs text-muted-foreground">{zh ? "暂无已发布真实教练" : "No published coaches"}</p>
-              ) : null}
-            </div>
             <Textarea
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder={zh ? "自由写下你的问题或想练的内容…" : "Write your question freely…"}
+              placeholder={zh ? "先自由写下你的问题或想练的内容…" : "Write your question freely first…"}
               className="min-h-[96px]"
               disabled={attachBusy}
+              data-compose-first="true"
             />
             {attachPreviewUrl ? (
               <video src={attachPreviewUrl} controls className="mt-3 max-h-48 w-full rounded-md bg-black" />
@@ -1828,6 +1822,33 @@ export function CoachView() {
                   {zh ? `清除 ${attachName}` : `Clear ${attachName}`}
                 </button>
               ) : null}
+            </div>
+            <div className="mt-3 space-y-2 rounded-md border border-dashed border-border px-2 py-2" data-modal-coach-targets="true">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-xs font-medium">{zh ? "选择收件真实教练" : "Choose recipient coaches"}</p>
+                <Button type="button" variant="outline" size="sm" disabled={attachBusy || !publishedCoaches.length} onClick={() => selectAllModalCoaches()}>
+                  {zh ? "全选" : "Select all"}
+                </Button>
+                <Button type="button" variant="ghost" size="sm" disabled={attachBusy} onClick={() => clearModalCoaches()}>
+                  {zh ? "清空" : "Clear"}
+                </Button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {publishedCoaches.map((c) => (
+                  <label key={c.coachId} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={modalCoachIds.includes(c.coachId)}
+                      onChange={() => toggleModalCoach(c.coachId)}
+                      disabled={attachBusy}
+                    />
+                    <span>{c.displayName}</span>
+                  </label>
+                ))}
+                {!publishedCoaches.length ? (
+                  <p className="text-xs text-muted-foreground">{zh ? "暂无已发布真实教练" : "No published coaches"}</p>
+                ) : null}
+              </div>
             </div>
             {uploadPercent != null ? (
               <div className="mt-3 space-y-1" data-network-upload-progress="modal">
