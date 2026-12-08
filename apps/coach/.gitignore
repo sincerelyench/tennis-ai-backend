@@ -1,0 +1,11 @@
+node_modules
+.next
+.data/*
+!.data/.gitignore
+public/coach-media/*
+!public/coach-media/.gitkeep
+public/coach-certs/*
+!public/coach-certs/.gitkeep
+.env
+.env.local
+*.log
