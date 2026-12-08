@@ -78,6 +78,9 @@ for name in next.config.ts next.config.mjs next.config.js next.config.cjs; do
   [[ -f "$ROOT/$name" ]] && chown tennis:tennis "$ROOT/$name" 2>/dev/null || true
 done
 
+echo "==> Install runtime guards (wrap .bin/next, block zq_clean_build, MemoryMax drop-in)"
+bash "$KIT/scripts/install-onbox-guards.sh" "$ROOT"
+
 cat <<EOF
 
 HYGIENE_INSTALLED backup=$BACKUP
@@ -88,6 +91,7 @@ Next steps (off-box):
   3) Optional once SSH is healthy:
        bash $ROOT/scripts/cleanup-next-leftovers.sh --root $ROOT --dry-run
        bash $ROOT/scripts/cleanup-next-leftovers.sh --root $ROOT
+  4) After tennis-ai is 200: systemctl restart tennis-ai  # pick up MemoryMax drop-in if not yet
 
 This script did NOT run npm run build and did NOT touch the live .next tree.
 EOF

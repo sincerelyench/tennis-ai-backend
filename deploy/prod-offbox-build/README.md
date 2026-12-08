@@ -14,22 +14,25 @@
 
 | Path | Role |
 |------|------|
-| `scripts/apply-build-hygiene-on-server.sh` | 只打安全补丁（heap / next.config / trim-file / refuse rebuild），**不构建** |
+| `scripts/apply-build-hygiene-on-server.sh` | 只打安全补丁（heap / next.config / trim-file / refuse rebuild / guards），**不构建** |
+| `scripts/install-onbox-guards.sh` | **ZQ-194**：wrap `.bin/next`（`build`→exit 76）、禁用 `/tmp/zq_clean_build*`、装 MemoryMax drop-in |
 | `scripts/sync-next-artifact.sh` | rsync/tar 同步编完的 `.next` + 重启 |
 | `scripts/cleanup-next-leftovers.sh` | 一次性清理 `.next.bak*` / `.corrupt*` / `.half-failed*`（不删 live `.next`） |
 | `scripts/patch-package-build.py` | `package.json` → `NODE_OPTIONS='--max-old-space-size=1536' next build` |
 | `scripts/patch-next-config-mediabunny.py` | 去掉 `transpilePackages: ["mediabunny"]` |
 | `opt-patch/lib/trim-file.ts` | `import("mediabunny")` 动态加载 |
 | `opt-patch/next.config.ts` | 无 mediabunny transpile 的推荐配置 |
-| `systemd/tennis-ai-memorymax.conf` | 推荐 MemoryMax drop-in |
+| `systemd/tennis-ai-memorymax.conf` | 推荐 MemoryMax drop-in（3G / SwapMax=0） |
 | `../../scripts/atomic-next-rebuild.sh` | **默认拒绝**本机构建；仅 `ALLOW_ONBOX_BUILD=1` 紧急路径 |
 | `../scripts/forbid-onbox-build.sh` | 供其它 `apply-on-server.sh` source，取代本机 rebuild 段 |
 
 ## 正常发布
 
 ```bash
-# A) 一次性卫生（生产 SSH 可用时；不碰 live .next）
+# A) 一次性卫生 + 运行时防护（生产 SSH 可用时；不碰 live .next）
 bash deploy/prod-offbox-build/scripts/apply-build-hygiene-on-server.sh /opt/tennis-ai
+# 或只装防护：
+# bash deploy/prod-offbox-build/scripts/install-onbox-guards.sh /opt/tennis-ai
 
 # B) 构建机（本机 / CI / 大内存 VM）
 cd /path/to/app   # 与 /opt/tennis-ai 同源树
