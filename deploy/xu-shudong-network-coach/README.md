@@ -34,18 +34,20 @@
 | `opt-patch/lib/xu-shudong-bio.ts` | 同文案 TS 常量 |
 | `scripts/seed-xu-shudong.cjs` | 仅播种许曙东账号 + 发布档案（含 bio） |
 | `scripts/fill-xu-shudong-bio.cjs` | `--from-kit` 回填 specialty/achievements/reply |
-| `scripts/apply-on-server.sh` | `.next` bak + 原子重建 + seed + fill bio |
+| `scripts/apply-on-server.sh` | 源码备份 + seed + fill bio；**off-box** 同步 `.next`（ZQ-195） |
 
 ## Prod apply
 
 ```bash
-# on root@8.216.53.29
+# 异机构建出 .next 后：
+export OFFBOX_NEXT_ARTIFACT=/path/to/.next   # 或 next.tgz
 bash /path/to/deploy/xu-shudong-network-coach/scripts/apply-on-server.sh /opt/tennis-ai
 ```
 
-- Backup: `/opt/tennis-ai/.xu-shudong-network-coach-backup-<stamp>/`
-- `.next` bak: `/opt/tennis-ai/.next.bak-zq182-<stamp>`
+- Backup: `/opt/tennis-ai/.xu-shudong-network-coach-backup-<stamp>/`（仅源码/数据，**无**整树 `.next` bak）
+- UI 发布：必须提供 `OFFBOX_NEXT_ARTIFACT`；缺省则 seed/patch 后拒绝本机构建（exit 75）
 - Credentials: `…/xu-shudong-creds.json`（chmod 600，仅交燕青；**勿贴聊天**）
+- 禁止：`rm -rf .next/*`、并行 `next build`、`cp -a .next .next.bak-*`
 
 ## Fill / refresh bio
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# ZQ-182: 真实网络教练 许曙东 + 留言视频附件 + 离线回复
-# Atomic .next bak; seed coach account/profile only (no deletes / no fake ladder).
+# ZQ-182 / ZQ-195: 真实网络教练 许曙东 + 留言视频附件 + 离线回复
+# Source-file backup only. Never cp -a .next / never on-box next build (off-box sync).
 set -euo pipefail
 
 ROOT="${1:-${ROOT:-/opt/tennis-ai}}"
@@ -38,11 +38,7 @@ copy_bak data/coach-publish.json
 copy_bak data/network-coach-messages.json
 copy_bak .data/network-coach-messages.json
 
-echo "==> Backup .next (rollback safety)"
-if [[ -d "$ROOT/.next" ]]; then
-  cp -a "$ROOT/.next" "$ROOT/.next.bak-zq182-$STAMP"
-  echo "NEXT_BAK=$ROOT/.next.bak-zq182-$STAMP"
-fi
+echo "==> Skip whole-tree .next bak (ZQ-195: no cp -a .next .next.bak-*)"
 
 if [[ -f "$ROOT/.env" ]]; then
   set -a
@@ -157,25 +153,14 @@ if [[ -f "$PATCH_DIR/mp-patch/XU-SHUDONG-NETWORK-COACH-NOTE.txt" ]]; then
   cp -a "$PATCH_DIR/mp-patch/XU-SHUDONG-NETWORK-COACH-NOTE.txt" /var/www/apk/ 2>/dev/null || true
 fi
 
-echo "==> Rebuild Next (atomic if available)"
+echo "==> Publish .next via off-box artifact only (ZQ-195)"
 cd "$ROOT"
-if [[ -x "$ROOT/scripts/atomic-next-rebuild.sh" ]]; then
-  bash "$ROOT/scripts/atomic-next-rebuild.sh"
-elif [[ -x "$ROOT/deploy/scripts/atomic-next-rebuild.sh" ]]; then
-  bash "$ROOT/deploy/scripts/atomic-next-rebuild.sh"
-else
-  echo "WARN: no atomic-next-rebuild.sh — stop/build/start with .next bak already taken"
-  systemctl stop tennis-ai || true
-  if id tennis >/dev/null 2>&1; then
-    sudo -u tennis npm run build
-  else
-    npm run build
-  fi
-  systemctl start tennis-ai
-fi
+# shellcheck disable=SC1091
+source "$PATCH_DIR/../scripts/forbid-onbox-build.sh"
+finish_apply_next_or_refuse "$ROOT"
 
 sleep 2
-systemctl is-active tennis-ai | tee "$BACKUP/service-status.txt"
+systemctl is-active tennis-ai | tee "$BACKUP/service-status.txt" || true
 BUILD_ID="$(cat "$ROOT/.next/BUILD_ID" 2>/dev/null || true)"
 echo "BUILD_ID=${BUILD_ID:-unknown}" | tee "$BACKUP/build-id.txt"
 

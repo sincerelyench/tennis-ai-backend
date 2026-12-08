@@ -4,18 +4,21 @@ These live on historical feature branches (not all present on `main`). They typi
 
 **Do not re-run them as-is on `8.216.53.29`.** Either:
 
-1. Install `deploy/prod-offbox-build` hygiene first (refuse-by-default `atomic-next-rebuild.sh`), then supply `OFFBOX_NEXT_ARTIFACT` via `deploy/scripts/forbid-onbox-build.sh`, or
+1. Install `deploy/prod-offbox-build` hygiene first (refuse-by-default `guarded-next-build.sh` + `atomic-next-rebuild.sh`), then supply `OFFBOX_NEXT_ARTIFACT` via `deploy/scripts/forbid-onbox-build.sh`, or
 2. Rewrite the kit's rebuild section before the next apply.
+
+## Fixed on main (ZQ-195)
+
+- `deploy/xu-shudong-network-coach/scripts/apply-on-server.sh` — removed `.next` bak + on-box rebuild; uses `forbid-onbox-build.sh` + `OFFBOX_NEXT_ARTIFACT`.
 
 ## Known offenders (branch-local kits)
 
-- `deploy/xu-shudong-network-coach/scripts/apply-on-server.sh` (`cursor/xu-shudong-network-coach-47fb`) — bak + atomic/on-box build
 - `deploy/coach-ai-footer-video-subtabs/scripts/apply-on-server.sh`
 - `deploy/guest-browse-perf-login/scripts/apply-on-server.sh`
 - `deploy/web-coach-fullmatch-analysis/scripts/apply-on-server.sh`
 - `deploy/zhangqiule-rename/scripts/apply-on-server.sh`
 - `deploy/wechat-autofill-wechatid/scripts/apply-on-server.sh`
 - `deploy/*/scripts/apply-on-server.sh` pattern across coach / ladder / friends / analyze kits
-- Older `scripts/atomic-next-rebuild.sh` on `cursor/ladder-chunkload-rebuild-5127` (`rm -rf .next/* && npm run build`) — **superseded** by repo-root `scripts/atomic-next-rebuild.sh` in this PR
+- Older `scripts/atomic-next-rebuild.sh` on `cursor/ladder-chunkload-rebuild-5127` (`rm -rf .next/* && npm run build`) — **superseded** by repo-root `scripts/atomic-next-rebuild.sh`
 
-This PR from `main` ships the canonical off-box kit + shared refuse/sync helpers; it does **not** rewrite every historical kit tree (those files are not on `main`). Residual risk: Mac workers still carrying old kit checkouts.
+Even if a legacy kit still calls `npm run build` under `/opt/tennis-ai`, hygiene-installed `scripts/guarded-next-build.sh` refuses unless `ALLOW_ONBOX_BUILD=1`. Residual risk: kits that invoke `next build` directly (bypassing npm scripts) or Mac workers carrying old kit checkouts without the guard.
