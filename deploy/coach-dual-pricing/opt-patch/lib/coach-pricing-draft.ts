@@ -1,8 +1,18 @@
 /**
- * ZQ-190 · Coach fee schedule — DRAFT for Yanqing approval.
+ * ZQ-190 · Coach fee schedule — try-ops display (Yanqing approved 2026-12-08).
  * Display only; no checkout / no prod money tables.
+ * Free tier: see coach-free-quota.ts (AI 10 / network 1).
  * Canonical product copy: docs/coach-dual-pricing.md (Project store).
  */
+
+export {
+  AI_FREE_TOTAL,
+  NETWORK_FREE_TOTAL,
+  aiFreeRemaining,
+  networkFreeRemaining,
+  freeLabelZh,
+  freeLabelEn,
+} from "@/lib/coach-free-quota";
 
 export type CoachPricingTierId = "ai" | "xu_shudong" | "nange";
 

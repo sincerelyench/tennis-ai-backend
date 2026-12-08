@@ -22,12 +22,14 @@ copy_bak() {
 copy_bak components/coach-view.tsx
 copy_bak components/coach-chat-personas.tsx
 copy_bak lib/coach-pricing-draft.ts
+copy_bak lib/coach-free-quota.ts
 
 echo "==> Install opt-patch (no next build here)"
 mkdir -p "$ROOT/components" "$ROOT/lib"
 cp -a "$PATCH_DIR/opt-patch/components/coach-view.tsx" "$ROOT/components/coach-view.tsx"
 cp -a "$PATCH_DIR/opt-patch/components/coach-chat-personas.tsx" "$ROOT/components/coach-chat-personas.tsx"
 cp -a "$PATCH_DIR/opt-patch/lib/coach-pricing-draft.ts" "$ROOT/lib/coach-pricing-draft.ts"
+cp -a "$PATCH_DIR/opt-patch/lib/coach-free-quota.ts" "$ROOT/lib/coach-free-quota.ts"
 
 echo "==> Publish 南哥 catalog-only (no auth user)"
 if [[ -f "$PATCH_DIR/scripts/publish-nange-catalog-only.cjs" ]]; then

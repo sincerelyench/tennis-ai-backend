@@ -18,6 +18,7 @@ Canonical plan (user-facing): Project store
 | `opt-patch/components/coach-chat-personas.tsx` | 并排双栏 + 草案价签 |
 | `opt-patch/components/coach-view.tsx` | 双线程展示 + 双发勾选 |
 | `opt-patch/lib/coach-pricing-draft.ts` | AI / 许曙东 / 南哥 静态价目 |
+| `opt-patch/lib/coach-free-quota.ts` | 首次免费：AI×10、真人×1（localStorage stub） |
 | `scripts/apply-on-server.sh` | 拷贝 patch；**异机构建**后同步 `.next` |
 | `preview/index.html` | 静态布局示意 |
 

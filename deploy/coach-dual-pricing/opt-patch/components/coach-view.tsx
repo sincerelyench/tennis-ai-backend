@@ -44,6 +44,17 @@ import {
   formatDraftPriceZh,
   pricingTierForCoachId,
 } from "@/lib/coach-pricing-draft";
+import {
+  AI_FREE_TOTAL,
+  COACH_FREE_QUOTA_EVENT,
+  NETWORK_FREE_TOTAL,
+  aiFreeRemaining,
+  consumeFreeQuota,
+  freeLabelEn,
+  freeLabelZh,
+  networkFreeRemaining,
+  readFreeQuota,
+} from "@/lib/coach-free-quota";
 
 type UiMessage = {
   id: string;
@@ -238,9 +249,12 @@ export function CoachView() {
   const [sendToAi, setSendToAi] = useState(true);
   const [sendToNetwork, setSendToNetwork] = useState(false);
   const [sendBoth, setSendBoth] = useState(false);
+  const [aiFreeLeft, setAiFreeLeft] = useState(AI_FREE_TOTAL);
+  const [networkFreeLeft, setNetworkFreeLeft] = useState(NETWORK_FREE_TOTAL);
 
   const zh = locale === "zh" || (typeof locale === "string" && locale.startsWith("zh"));
   const isCoachRole = session.role === "coach";
+  const quotaUserKey = session.phone || session.displayName || null;
 
   const videoMessages = messages.filter((m) => m.kind === "video-guidance");
   const dialogMessages = messages.filter((m) => m.kind !== "video-guidance");
@@ -261,6 +275,28 @@ export function CoachView() {
   const aiPriceTier = COACH_PRICING_DRAFT.ai;
   const effectiveSendAi = sendBoth || sendToAi;
   const effectiveSendNetwork = hasNetworkCoach && (sendBoth || sendToNetwork);
+
+  useEffect(() => {
+    const q = readFreeQuota(quotaUserKey);
+    setAiFreeLeft(aiFreeRemaining(q));
+    setNetworkFreeLeft(networkFreeRemaining(q));
+  }, [quotaUserKey]);
+
+  function refreshFreeQuotaUi(next = readFreeQuota(quotaUserKey)) {
+    setAiFreeLeft(aiFreeRemaining(next));
+    setNetworkFreeLeft(networkFreeRemaining(next));
+    try {
+      window.dispatchEvent(new Event(COACH_FREE_QUOTA_EVENT));
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /** Display stub: burn free slots; never blocks send; no payment. */
+  function noteBillableSend(opts: { ai?: boolean; network?: boolean }) {
+    const next = consumeFreeQuota(readFreeQuota(quotaUserKey), opts, quotaUserKey);
+    refreshFreeQuotaUi(next);
+  }
 
   function selectMainTab(tab: MainTab) {
     setMainTab(tab);
@@ -480,6 +516,7 @@ export function CoachView() {
       return;
     }
     if (wantNetwork && !wantAi) {
+      noteBillableSend({ network: true });
       void leaveStudentMessage(value, {
         targetCoachId: networkBoardTarget,
         file: attachFile,
@@ -488,10 +525,13 @@ export function CoachView() {
     }
     if (!value && !attachFile) return;
     if (wantNetwork && value) {
+      noteBillableSend({ ai: wantAi, network: true });
       void leaveStudentMessage(value, {
         targetCoachId: networkBoardTarget,
         file: attachFile,
       });
+    } else if (wantAi) {
+      noteBillableSend({ ai: true });
     }
     if (!wantAi) return;
     if (!value) return;
@@ -631,7 +671,10 @@ export function CoachView() {
         ? activePersona.id
         : "") ||
       readSelectedNetworkCoachId();
-    if (networkId && (sendBoth || sendToNetwork)) {
+    const mirrorNetwork = Boolean(networkId && (sendBoth || sendToNetwork));
+    // Video AI result counts as one billable AI send; optional network mirror counts separately.
+    noteBillableSend({ ai: true, network: mirrorNetwork });
+    if (mirrorNetwork && networkId) {
       leaveStudentMessage(bundle.networkText, {
         kind: "video-guidance",
         jobId: meta.jobId,
@@ -814,6 +857,7 @@ export function CoachView() {
           value={coachId}
           onChange={pickPersona}
           onOpenPicker={() => setShowPicker((v) => !v)}
+          quotaUserKey={quotaUserKey}
         />
         {showPicker ? (
           <div className="rounded-lg border border-border bg-card p-2" data-coach-picker-panel="true">
@@ -1015,6 +1059,11 @@ export function CoachView() {
                     ? `AI 视频 ${formatDraftPriceZh(aiPriceTier.videoPerReplyCny)} · 真人 ${formatDraftPriceZh(networkPriceTier.videoPerReplyCny)} · 10条包 ${formatDraftPriceZh(networkPriceTier.videoPack10Cny)}（草案·不扣款）`
                     : `AI video ¥${aiPriceTier.videoPerReplyCny} · human ¥${networkPriceTier.videoPerReplyCny} · 10-pack ¥${networkPriceTier.videoPack10Cny} (draft)`}
                 </p>
+                <p className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300" data-coach-free-remaining="true">
+                  {zh
+                    ? `${freeLabelZh("ai", aiFreeLeft)} · ${freeLabelZh("network", networkFreeLeft)}`
+                    : `${freeLabelEn("ai", aiFreeLeft)} · ${freeLabelEn("network", networkFreeLeft)}`}
+                </p>
                 <label className="flex items-start gap-2 text-xs font-medium" data-coach-send-both="true">
                   <input
                     type="checkbox"
@@ -1123,6 +1172,13 @@ export function CoachView() {
                   ? `${formatDraftPriceZh(aiPriceTier.chatPerQuestionCny)}/题`
                   : `[Draft] ¥${aiPriceTier.chatPerQuestionCny}/Q`}
               </span>
+              <span
+                className="ml-2 font-semibold text-emerald-700 dark:text-emerald-300"
+                data-coach-free-remaining="true"
+                data-coach-free-kind="ai"
+              >
+                {zh ? freeLabelZh("ai", aiFreeLeft) : freeLabelEn("ai", aiFreeLeft)}
+              </span>
             </p>
             {dialogMessages.length === 0 && pending ? <LoadingState label={t("coach.reviewing")} /> : null}
             {dialogMessages.length === 0 && error ? (
@@ -1175,6 +1231,13 @@ export function CoachView() {
                   {zh
                     ? `${formatDraftPriceZh(networkPriceTier.chatPerQuestionCny)}/题 · 会话包 ${formatDraftPriceZh(networkPriceTier.chatSessionPackCny)}`
                     : `[Draft] ¥${networkPriceTier.chatPerQuestionCny}/Q · pack ¥${networkPriceTier.chatSessionPackCny}`}
+                </span>
+                <span
+                  className="ml-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
+                  data-coach-free-remaining="true"
+                  data-coach-free-kind="network"
+                >
+                  {zh ? freeLabelZh("network", networkFreeLeft) : freeLabelEn("network", networkFreeLeft)}
                 </span>
               </p>
               <p className="text-xs text-muted-foreground" data-offline-qa-copy="true">
@@ -1279,6 +1342,9 @@ export function CoachView() {
                   <span className="ml-1 text-amber-800 dark:text-amber-200">
                     {zh ? formatDraftPriceZh(aiPriceTier.chatPerQuestionCny) : `¥${aiPriceTier.chatPerQuestionCny}`}
                   </span>
+                  <span className="ml-1 text-emerald-700 dark:text-emerald-300" data-coach-free-remaining="true">
+                    {zh ? freeLabelZh("ai", aiFreeLeft) : freeLabelEn("ai", aiFreeLeft)}
+                  </span>
                 </span>
               </label>
               <label
@@ -1302,11 +1368,16 @@ export function CoachView() {
                     ? `发给${activePersona?.kind === "network" ? activePersona.name : "真实教练"}`
                     : `Send to ${activePersona?.kind === "network" ? activePersona.name : "coach"}`}
                   {hasNetworkCoach ? (
-                    <span className="ml-1 text-amber-800 dark:text-amber-200">
-                      {zh
-                        ? formatDraftPriceZh(networkPriceTier.chatPerQuestionCny)
-                        : `¥${networkPriceTier.chatPerQuestionCny}`}
-                    </span>
+                    <>
+                      <span className="ml-1 text-amber-800 dark:text-amber-200">
+                        {zh
+                          ? formatDraftPriceZh(networkPriceTier.chatPerQuestionCny)
+                          : `¥${networkPriceTier.chatPerQuestionCny}`}
+                      </span>
+                      <span className="ml-1 text-emerald-700 dark:text-emerald-300" data-coach-free-remaining="true">
+                        {zh ? freeLabelZh("network", networkFreeLeft) : freeLabelEn("network", networkFreeLeft)}
+                      </span>
+                    </>
                   ) : null}
                 </span>
               </label>
@@ -1379,8 +1450,8 @@ export function CoachView() {
             {error ? <p className="text-xs font-medium text-destructive">{error}</p> : null}
             <p className="text-[10px] text-muted-foreground" data-pricing-draft-note="true">
               {zh
-                ? "价目均为【草案】，待燕青确认；本页不扣款、不接收银台。"
-                : "All prices are drafts pending approval; no charge / checkout on this page."}
+                ? `首次免费：AI ${AI_FREE_TOTAL} 次（对话/视频共用）· 真人 ${NETWORK_FREE_TOTAL} 次（跨教练共用）。用尽后显示草案价；本页仍不扣款、不接收银台。`
+                : `Free: AI ×${AI_FREE_TOTAL} (chat+video) · network ×${NETWORK_FREE_TOTAL} (shared). Then draft prices; still no charge.`}
             </p>
           </form>
         </section>

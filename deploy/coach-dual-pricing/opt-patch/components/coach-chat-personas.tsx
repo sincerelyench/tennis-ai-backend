@@ -22,6 +22,16 @@ import {
   shortPriceLineEn,
   shortPriceLineZh,
 } from "@/lib/coach-pricing-draft";
+import {
+  AI_FREE_TOTAL,
+  COACH_FREE_QUOTA_EVENT,
+  NETWORK_FREE_TOTAL,
+  aiFreeRemaining,
+  freeLabelEn,
+  freeLabelZh,
+  networkFreeRemaining,
+  readFreeQuota,
+} from "@/lib/coach-free-quota";
 
 const FAKE_NETWORK_COACH_IDS = new Set(["lin_kai", "linkai", "chen_xiao"]);
 const FAKE_NETWORK_NAMES = /^(林凯教练|林凯|Coach Lin Kai|陈晓)$/i;
@@ -62,6 +72,8 @@ type Props = {
   onChange: (id: string, persona: ChatPersona) => void;
   onOpenPicker?: () => void;
   className?: string;
+  /** Optional session key so free quota is per-user in localStorage. */
+  quotaUserKey?: string | null;
 };
 
 type PublishedCard = {
@@ -132,10 +144,30 @@ export function CoachChatPersonas({
   onChange,
   onOpenPicker,
   className,
+  quotaUserKey = null,
 }: Props) {
   const t = copy(locale);
   const zh = locale === "zh";
   const [network, setNetwork] = useState<ChatPersona | null>(null);
+  const [aiFreeLeft, setAiFreeLeft] = useState(AI_FREE_TOTAL);
+  const [networkFreeLeft, setNetworkFreeLeft] = useState(NETWORK_FREE_TOTAL);
+
+  const refreshFree = useCallback(() => {
+    const q = readFreeQuota(quotaUserKey);
+    setAiFreeLeft(aiFreeRemaining(q));
+    setNetworkFreeLeft(networkFreeRemaining(q));
+  }, [quotaUserKey]);
+
+  useEffect(() => {
+    refreshFree();
+    const onQuota = () => refreshFree();
+    window.addEventListener(COACH_FREE_QUOTA_EVENT, onQuota);
+    window.addEventListener("focus", onQuota);
+    return () => {
+      window.removeEventListener(COACH_FREE_QUOTA_EVENT, onQuota);
+      window.removeEventListener("focus", onQuota);
+    };
+  }, [refreshFree]);
 
   const applyCard = useCallback(
     (card: PublishedCard | null) => {
@@ -381,6 +413,31 @@ export function CoachChatPersonas({
                     : `e.g. Xu pack ¥${COACH_PRICING_DRAFT.xu_shudong.chatSessionPackCny} · Nan ¥${COACH_PRICING_DRAFT.nange.chatSessionPackCny}`
                   : priceLine}
               </p>
+              {!isPickSlot ? (
+                <p
+                  className="mt-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
+                  data-coach-free-remaining="true"
+                  data-coach-free-kind={p.kind === "zhangqiu" ? "ai" : "network"}
+                >
+                  {p.kind === "zhangqiu"
+                    ? zh
+                      ? freeLabelZh("ai", aiFreeLeft)
+                      : freeLabelEn("ai", aiFreeLeft)
+                    : zh
+                      ? freeLabelZh("network", networkFreeLeft)
+                      : freeLabelEn("network", networkFreeLeft)}
+                </p>
+              ) : (
+                <p
+                  className="mt-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
+                  data-coach-free-remaining="true"
+                  data-coach-free-kind="network"
+                >
+                  {zh
+                    ? `真人侧首次免费 ${NETWORK_FREE_TOTAL} 次（跨教练共用）`
+                    : `Network first free ×${NETWORK_FREE_TOTAL} (shared)`}
+                </p>
+              )}
               <p className="mt-0.5 text-[11px] font-medium text-primary" data-coach-status="true">
                 {p.kind === "zhangqiu"
                   ? focused
