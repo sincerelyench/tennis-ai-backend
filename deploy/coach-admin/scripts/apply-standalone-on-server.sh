@@ -36,18 +36,24 @@ SERVER_REL="$(tr -d '\n' < "$STAGE/SERVER_JS_REL" 2>/dev/null || echo server.js)
 echo "==> Apply Coach BUILD_ID=$(cat "$STAGE/BUILD_ID") → $ROOT"
 
 # Before rsync --delete, hoist legacy public uploads into .data (survives apply).
+# Cover flat ($ROOT/public) and nested standalone ($ROOT/apps/coach/public).
 migrate_legacy_uploads() {
   local root="$1"
-  local kind src dest
+  local kind leaf src dest
   mkdir -p "$root/.data/certs" "$root/.data/media"
   for kind in certs:coach-certs media:coach-media; do
     dest="$root/.data/${kind%%:*}"
-    src="$root/public/${kind##*:}"
-    [[ -d "$src" ]] || continue
-    find "$src" -maxdepth 1 -type f ! -name '.*' -print0 2>/dev/null \
-      | while IFS= read -r -d '' f; do
-          cp -n "$f" "$dest/" 2>/dev/null || true
-        done
+    leaf="${kind##*:}"
+    for src in \
+      "$root/public/$leaf" \
+      "$root/apps/coach/public/$leaf" \
+      "$root/apps/coach/.next/standalone/apps/coach/public/$leaf"; do
+      [[ -d "$src" ]] || continue
+      find "$src" -maxdepth 1 -type f ! -name '.*' -print0 2>/dev/null \
+        | while IFS= read -r -d '' f; do
+            cp -n "$f" "$dest/" 2>/dev/null || true
+          done
+    done
   done
 }
 
