@@ -24,7 +24,11 @@ npm run dev
 
 注册无目录自选；审核通过前只能看 `/status`。管理员登录进 `/admin` 资格审核，不是收件箱。
 
-登录后 **我的介绍**：编辑特长/认证、成绩履历、回复时间；写入本地 JSON，并在同机时镜像到 `/opt/tennis-ai/.data/coach-publish.json`（学员侧卡片）。
+**CYQ 通过认证**后会强制写入学员侧 `/opt/tennis-ai/.data/coach-publish.json`（`status=published`），web / 小程序 / APK 目录可见。
+
+证书与回复视频存 `.data/`，经 `/api/certs/file`、`/api/media/file` 提供（避免 standalone `public/` 被 apply 清掉导致 404）。
+
+登录后 **我的介绍**：编辑特长/认证、成绩履历、回复时间；认证教练保存时保持学员侧 published。
 
 ## Offbox 打包（禁止在主站构建）
 

@@ -1,28 +1,6 @@
-import { existsSync, mkdirSync, writeFileSync } from "fs";
-import path from "path";
 import { json } from "@/lib/auth-http";
-import { basePath } from "@/lib/paths";
-import { newId } from "@/lib/crypto";
+import { saveCertFile } from "@/lib/media-store";
 import { registerCoach, type CertFile } from "@/lib/store";
-
-const ALLOWED_EXT = [".jpg", ".jpeg", ".png", ".webp", ".pdf", ".heic"];
-
-async function saveCert(file: File, username: string): Promise<CertFile | null> {
-  if (!file.size) return null;
-  if (file.size > 20 * 1024 * 1024) return null;
-  const ext = path.extname(file.name || "").toLowerCase() || ".jpg";
-  const safeExt = ALLOWED_EXT.includes(ext) ? ext : ".jpg";
-  const filename = `cert-${username.replace(/\s+/g, "_")}-${newId("c")}${safeExt}`;
-  const dir = path.join(process.cwd(), "public", "coach-certs");
-  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-  writeFileSync(path.join(dir, filename), Buffer.from(await file.arrayBuffer()));
-  const prefix = basePath();
-  return {
-    url: `${prefix}/coach-certs/${filename}`,
-    name: file.name || filename,
-    uploadedAt: new Date().toISOString(),
-  };
-}
 
 export async function POST(request: Request) {
   const contentType = request.headers.get("content-type") || "";
@@ -48,8 +26,14 @@ export async function POST(request: Request) {
       const files = form.getAll("certificates");
       for (const item of files) {
         if (!item || typeof item === "string") continue;
-        const saved = await saveCert(item as File, username || "coach");
-        if (saved) certificates.push(saved);
+        const saved = await saveCertFile(item as File, username || "coach");
+        if (saved) {
+          certificates.push({
+            url: saved.url,
+            name: saved.name,
+            uploadedAt: saved.uploadedAt,
+          });
+        }
       }
     } else {
       const body = (await request.json()) as Record<string, unknown>;

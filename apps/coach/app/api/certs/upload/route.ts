@@ -1,10 +1,5 @@
-import { existsSync, mkdirSync, writeFileSync } from "fs";
-import path from "path";
 import { json, requireCoach } from "@/lib/auth-http";
-import { basePath } from "@/lib/paths";
-import { newId } from "@/lib/crypto";
-
-const ALLOWED_EXT = [".jpg", ".jpeg", ".png", ".webp", ".pdf", ".heic"];
+import { saveCertFile } from "@/lib/media-store";
 
 /** Authenticated cert upload (profile editor). Register uses multipart on /api/auth/register. */
 export async function POST(request: Request) {
@@ -16,24 +11,15 @@ export async function POST(request: Request) {
   if (!file || typeof file === "string") {
     return json({ error: "缺少证书文件" }, 400);
   }
-  const blob = file as File;
-  if (!blob.size) return json({ error: "空文件" }, 400);
-  if (blob.size > 20 * 1024 * 1024) return json({ error: "文件过大" }, 400);
+  const saved = await saveCertFile(file as File, account.coachId || account.username);
+  if (!saved) return json({ error: "证书上传失败（空文件或过大）" }, 400);
 
-  const ext = path.extname(blob.name || "").toLowerCase() || ".jpg";
-  const safeExt = ALLOWED_EXT.includes(ext) ? ext : ".jpg";
-  const filename = `cert-${account.coachId}-${newId("c")}${safeExt}`;
-  const dir = path.join(process.cwd(), "public", "coach-certs");
-  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-  writeFileSync(path.join(dir, filename), Buffer.from(await blob.arrayBuffer()));
-
-  const prefix = basePath();
   return json({
     ok: true,
     certificate: {
-      url: `${prefix}/coach-certs/${filename}`,
-      name: blob.name || filename,
-      uploadedAt: new Date().toISOString(),
+      url: saved.url,
+      name: saved.name,
+      uploadedAt: saved.uploadedAt,
     },
   });
 }

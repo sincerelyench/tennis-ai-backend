@@ -48,8 +48,9 @@ export async function PUT(request: Request) {
   };
   if (result.account.certStatus === "certified") {
     const intro = publicIntroByCoachId(result.account.coachId);
+    // Certified coaches stay published when they edit intro (do not drop to draft).
     studentSync = intro
-      ? syncIntroToStudentCatalog(intro)
+      ? syncIntroToStudentCatalog(intro, { forcePublished: true })
       : { synced: false, warning: "missing intro" };
   }
 

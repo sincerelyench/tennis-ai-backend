@@ -111,6 +111,9 @@ WorkingDirectory=$WORK_DIR
 EnvironmentFile=-$ROOT/.env
 Environment=PORT=43128
 Environment=HOSTNAME=127.0.0.1
+Environment=COACH_DATA_DIR=$ROOT/.data
+Environment=COACH_STUDENT_PUBLISH_JSON=/opt/tennis-ai/.data/coach-publish.json
+Environment=COACH_COOKIE_SECURE=1
 ExecStart=/usr/bin/node $SERVER_ABS
 Restart=on-failure
 RestartSec=3
