@@ -19,7 +19,7 @@ npm run dev
 
 种子（密码只走环境变量，勿提交/勿贴聊天）：
 
-- `npm run seed:admin` — 需 `COACH_ADMIN_PASSWORD`（用户名默认 `C YQ`）
+- `npm run seed:admin` — 需 `COACH_ADMIN_PASSWORD`（用户名默认 `CYQ`，无空格；`C YQ` 也会规范成同一登录名）
 - `npm run seed` — 可选南哥，需 `COACH_SEED_PASSWORD`
 
 注册无目录自选；审核通过前只能看 `/status`。管理员登录进 `/admin` 资格审核，不是收件箱。

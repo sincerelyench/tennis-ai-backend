@@ -247,12 +247,15 @@ function save(db: Db) {
   writeFileSync(filePath(), JSON.stringify(db, null, 2), "utf8");
 }
 
-/** Collapse spaces; case-insensitive login keys. */
+/**
+ * Login keys: case-insensitive, strip all whitespace.
+ * "CYQ" and "C YQ" both → "cyq".
+ */
 export function normalizeUsername(raw: string) {
   return String(raw || "")
     .trim()
     .toLowerCase()
-    .replace(/\s+/g, " ");
+    .replace(/\s+/g, "");
 }
 
 function assignInternalCoachId(username: string) {
@@ -287,7 +290,7 @@ export function registerCoach(input: {
   if (!certificates.length) return { ok: false, error: "请上传至少一份证书" };
 
   const db = load();
-  if (db.accounts.some((a) => a.username === username)) {
+  if (db.accounts.some((a) => normalizeUsername(a.username) === username)) {
     return { ok: false, error: "用户名已存在" };
   }
 
@@ -320,7 +323,11 @@ export function registerCoach(input: {
 export function loginCoach(usernameRaw: string, password: string) {
   const username = normalizeUsername(usernameRaw);
   const db = load();
-  const account = db.accounts.find((a) => a.username === username);
+  const matches = db.accounts.filter(
+    (a) => normalizeUsername(a.username) === username,
+  );
+  // Prefer admin if a legacy spaced username collided with a coach signup.
+  const account = matches.find((a) => a.role === "admin") || matches[0];
   if (!account || !verifyPassword(password, account.passwordHash)) {
     return { ok: false as const, error: "用户名或密码错误" };
   }
@@ -464,23 +471,56 @@ export function reviewCoachApplication(input: {
 }
 
 /**
- * Seed final admin from env only — never hardcode password in repo.
- * COACH_ADMIN_USERNAME (default display "C YQ") + COACH_ADMIN_PASSWORD required.
+ * Seed / repair final admin from env only — never hardcode password in repo.
+ * COACH_ADMIN_USERNAME default "CYQ" (no space); "C YQ" normalizes to the same login key.
  */
 export function ensureSeedAdmin():
   | { created: true }
-  | { created: false; error?: string } {
+  | { created: false; repaired?: true; error?: string } {
   const password = String(process.env.COACH_ADMIN_PASSWORD || "").trim();
-  const displayName = String(process.env.COACH_ADMIN_USERNAME || "C YQ").trim() || "C YQ";
+  const displayName =
+    String(process.env.COACH_ADMIN_USERNAME || "CYQ").trim().replace(/\s+/g, "") ||
+    "CYQ";
   const username = normalizeUsername(displayName);
   if (!password) {
     return { created: false, error: "missing COACH_ADMIN_PASSWORD" };
   }
   const db = load();
-  if (db.accounts.some((a) => a.role === "admin" || a.username === username)) {
-    return { created: false };
-  }
   const now = new Date().toISOString();
+  const adminIdx = db.accounts.findIndex((a) => a.role === "admin");
+
+  // Free the canonical username if a non-admin occupied it (e.g. coach signup "cyq").
+  for (let i = 0; i < db.accounts.length; i++) {
+    const a = db.accounts[i];
+    if (a.role === "admin") continue;
+    if (normalizeUsername(a.username) !== username) continue;
+    db.accounts[i] = {
+      ...a,
+      username: normalizeUsername(`${a.username}_coach`) || `coach_${a.id.slice(-6)}`,
+      updatedAt: now,
+    };
+  }
+
+  if (adminIdx >= 0) {
+    const current = db.accounts[adminIdx];
+    const needsRepair =
+      normalizeUsername(current.username) !== username ||
+      current.displayName !== displayName ||
+      current.certStatus !== "certified";
+    db.accounts[adminIdx] = {
+      ...current,
+      username,
+      displayName,
+      passwordHash: hashPassword(password),
+      role: "admin",
+      certStatus: "certified",
+      coachId: current.coachId || "admin_cyq",
+      updatedAt: now,
+    };
+    save(db);
+    return needsRepair ? { created: false, repaired: true } : { created: false };
+  }
+
   const account: CoachAccount = {
     id: newId("ca"),
     username,

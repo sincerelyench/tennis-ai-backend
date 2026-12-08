@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Seed final admin account from env only.
- * Requires COACH_ADMIN_PASSWORD. Username from COACH_ADMIN_USERNAME (default C YQ).
+ * Seed / repair final admin account from env only.
+ * Requires COACH_ADMIN_PASSWORD. Username from COACH_ADMIN_USERNAME (default CYQ).
+ * "C YQ" normalizes to the same login key as CYQ (spaces stripped).
  * Never prints password.
  */
 import path from "path";
@@ -10,7 +11,8 @@ import { fileURLToPath } from "url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, "..");
 const password = String(process.env.COACH_ADMIN_PASSWORD || "").trim();
-const displayName = String(process.env.COACH_ADMIN_USERNAME || "C YQ").trim() || "C YQ";
+const displayName =
+  String(process.env.COACH_ADMIN_USERNAME || "CYQ").trim().replace(/\s+/g, "") || "CYQ";
 if (!password) {
   console.error("Set COACH_ADMIN_PASSWORD before seeding admin.");
   process.exit(1);
@@ -32,7 +34,7 @@ async function main() {
     return String(raw || "")
       .trim()
       .toLowerCase()
-      .replace(/\s+/g, " ");
+      .replace(/\s+/g, "");
   }
 
   const dataDir = process.env.COACH_DATA_DIR || path.join(root, ".data");
@@ -54,13 +56,40 @@ async function main() {
       /* keep */
     }
   }
+  db.accounts = db.accounts || [];
   const username = normalizeUsername(displayName);
-  if (db.accounts?.some((a) => a.role === "admin" || a.username === username)) {
-    console.log("seed: admin already present");
+  const now = new Date().toISOString();
+
+  // Free canonical username if a non-admin occupied it (e.g. coach signup cyq).
+  for (let i = 0; i < db.accounts.length; i++) {
+    const a = db.accounts[i];
+    if (a.role === "admin") continue;
+    if (normalizeUsername(a.username) !== username) continue;
+    db.accounts[i] = {
+      ...a,
+      username: normalizeUsername(`${a.username}_coach`) || `coach_${String(a.id || "").slice(-6)}`,
+      updatedAt: now,
+    };
+  }
+
+  const adminIdx = db.accounts.findIndex((a) => a.role === "admin");
+  if (adminIdx >= 0) {
+    const current = db.accounts[adminIdx];
+    db.accounts[adminIdx] = {
+      ...current,
+      username,
+      displayName,
+      passwordHash: hashPassword(password),
+      role: "admin",
+      certStatus: "certified",
+      coachId: current.coachId || "admin_cyq",
+      updatedAt: now,
+    };
+    writeFileSync(fp, JSON.stringify(db, null, 2), "utf8");
+    console.log("seed: admin account repaired (password not printed)");
     return;
   }
-  const now = new Date().toISOString();
-  db.accounts = db.accounts || [];
+
   db.accounts.push({
     id: newId("ca"),
     username,
