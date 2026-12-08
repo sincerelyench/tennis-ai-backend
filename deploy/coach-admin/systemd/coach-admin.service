@@ -1,13 +1,16 @@
+# Template only — apply-standalone-on-server.sh rewrites WorkingDirectory/ExecStart
+# for the Next standalone server.js path under /opt/coach-admin.
 [Unit]
-Description=涨球乐 Coach admin (Next)
+Description=涨球乐 Coach admin (Next standalone)
 After=network.target
 
 [Service]
 Type=simple
-User=root
 WorkingDirectory=/opt/coach-admin
 EnvironmentFile=-/opt/coach-admin/.env
-ExecStart=/usr/bin/node /opt/coach-admin/node_modules/next/dist/bin/next start -H 127.0.0.1 -p 43128
+Environment=PORT=43128
+Environment=HOSTNAME=127.0.0.1
+ExecStart=/usr/bin/node /opt/coach-admin/server.js
 Restart=on-failure
 RestartSec=3
 

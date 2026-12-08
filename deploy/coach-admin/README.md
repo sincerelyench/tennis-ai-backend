@@ -1,34 +1,47 @@
 # deploy/coach-admin
 
-把 `apps/coach` 独立进程挂到目标机（**勿**并入 `/opt/tennis-ai` Next build）。
+涨球乐 **Coach** 独立进程（**勿**并入 `/opt/tennis-ai` 的 `next build`）。
 
-## 目标机（待确认）
+## 已定目标（燕青 · 提案 B）
 
-Store 文档**未**标注「东京」主机。已知：
-
-| Host | 角色 |
+| Item | Value |
 | --- | --- |
-| `8.216.53.29` | 涨球乐主站 Next + Postgres |
-| `47.93.203.28` | GPU / FastAPI |
+| Host | `8.216.53.29`（主站旁路） |
+| App root | `/opt/coach-admin` |
+| Listen | `127.0.0.1:43128` |
+| Public | `https://yqchen.blog/coach`（nginx `location /coach`） |
+| Build | **offbox only** — 禁止在 `8.216.53.29` 上 `npm run build` / `next build` |
+| DB migrate | `coach_accounts` SQL **须燕青再 OK**；现网仅本地 JSON |
 
-SSH 模式（Mac Keychain）：见 `docs/server-user-database.md` — `voice-diary-prod` + `sshpass`。
+SSH（Mac Keychain）：`voice-diary-prod` / `voice-diary-prod-ssh` + `sshpass`（见 store `docs/server-user-database.md`）。
 
-在燕青指定东京机或批准提案 A（GPU）/ B（主站旁路端口）之前，**不要** apply。
+## Offbox 流程（Mac worker）
 
-## 端口 / 路径草案
-
-- 进程：`127.0.0.1:43128` · systemd `coach-admin.service`
-- nginx：`location /coach` → 上端口（snippet：`nginx-coach.conf.snippet`）
-- 环境：`/opt/coach-admin/.env`（`COACH_SEED_PASSWORD`、可选 `COACH_UPSTREAM_*`）
-
-## Apply（主机确认后）
+在能访问仓库的机器上（本 Cloud 可 pack；**apply 必须在 Mac**）：
 
 ```bash
-# Mac worker with sshpass — example for 提案 A
-export SSHPASS="$(tr -d '\n' < ~/.ssh/voice-diary-prod)"
-tar czf - -C deploy coach-admin -C .. apps/coach | \
-  sshpass -e ssh root@TARGET 'mkdir -p /tmp/coach-admin-kit && tar xzf - -C /tmp/coach-admin-kit'
-sshpass -e ssh root@TARGET 'bash /tmp/coach-admin-kit/coach-admin/scripts/apply-on-server.sh /opt/coach-admin'
+# 1) pack standalone（Linux/Mac 均可；勿在 8.216 上跑）
+bash deploy/coach-admin/scripts/pack-offbox.sh outputs/coach-admin-standalone.tgz
+
+# 2) Mac + Keychain → 上传并 apply + nginx /coach
+bash deploy/coach-admin/scripts/mac-apply-offbox.sh outputs/coach-admin-standalone.tgz
 ```
 
-脚本会：同步 `apps/coach` → 目标目录、`npm ci && npm run build`（**Coach 独立小应用，允许在目标机构建**）、安装 systemd、提示 nginx reload。
+服务器侧入口：`scripts/apply-standalone-on-server.sh`（只解包 standalone，**拒绝**本机构建）。
+
+旧脚本 `apply-on-server.sh` 已改为硬拒绝 on-box build，请改走 standalone。
+
+## 环境
+
+`/opt/coach-admin/.env`（首次 apply 可从 example 生成；`COACH_SEED_PASSWORD` 由脚本写入**不打印**）：
+
+- `COACH_BASE_PATH=/coach`
+- `COACH_SEED_PASSWORD`（运维侧）
+- 可选 `COACH_UPSTREAM_BASE=https://yqchen.blog/tennis` + `COACH_UPSTREAM_TOKEN`
+
+## 健康检查
+
+```bash
+curl -sS http://127.0.0.1:43128/coach/api/health
+curl -sS -o /dev/null -w '%{http_code}\n' https://yqchen.blog/coach/api/health
+```
