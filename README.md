@@ -10,7 +10,7 @@
 
 分析机目录 `/opt/tennis-ai`（Python）。更新分析服务：在机器上执行 `deploy/pull.sh`（不覆盖 `.env`、样例视频、模型权重）。
 
-**涨球乐 Next 生产机禁止本机构建**（ZQ-183）：在其它机器 `npm run build`（`NODE_OPTIONS=--max-old-space-size=1536`），再同步编完的 `.next` 并重启 `tennis-ai`。不要 `rm -rf .next/*`，不要并行构建。详见 `deploy/prod-offbox-build/README.md`。
+**涨球乐 Next 生产机禁止本机构建**（ZQ-183/195）：在其它机器 `npm run build`（经 `scripts/guarded-next-build.sh`，heap 1536），再同步编完的 `.next` 并重启 `tennis-ai`。`/opt/tennis-ai` 下默认拒绝 `npm run build`。不要 `rm -rf .next/*`，不要并行构建，不要整树 `cp -a .next .next.bak-*`。详见 `deploy/prod-offbox-build/README.md`。
 
 ## 本地运行
 
