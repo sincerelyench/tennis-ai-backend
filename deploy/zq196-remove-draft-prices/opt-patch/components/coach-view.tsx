@@ -1456,7 +1456,6 @@ export function CoachView() {
                 </>
               ) : null}
             </div>
-            ) : null}
           </div>
         </div>
 
