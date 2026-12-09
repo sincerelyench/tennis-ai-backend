@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ZQ-196 · 教练页无价签 · 视频勾选发给教练</title>
+  <style>
+    :root {
+      --bg: #f4f7f2;
+      --card: #ffffff;
+      --border: #d7e0d4;
+      --text: #142018;
+      --muted: #5b6b60;
+      --primary: #1f7a4d;
+      --free: #0f766e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+      background: linear-gradient(180deg, #eaf3ea 0%, var(--bg) 40%, #eef2f0 100%);
+      color: var(--text);
+    }
+    .phone {
+      max-width: 420px;
+      margin: 16px auto 40px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: 0 18px 40px rgba(20, 40, 24, 0.08);
+      overflow: hidden;
+    }
+    header {
+      padding: 14px 16px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 { margin: 0; font-size: 18px; }
+    header p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+    .tabs { display: flex; gap: 8px; padding: 12px 16px 0; }
+    .tab {
+      flex: 1; border: 0; border-radius: 10px; padding: 10px;
+      font-weight: 700; background: #e8eee9; color: var(--muted); cursor: pointer;
+    }
+    .tab[aria-selected="true"] { background: var(--primary); color: #fff; }
+    .panel { padding: 12px 16px 20px; display: none; }
+    .panel.active { display: block; }
+    .personas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .card {
+      border: 1px solid var(--border); border-radius: 12px; padding: 10px; background: #fbfcfb;
+    }
+    .card strong { display: block; font-size: 14px; }
+    .card .spec { margin-top: 6px; font-size: 11px; color: var(--muted); }
+    .free { margin-top: 6px; font-size: 11px; font-weight: 700; color: var(--free); }
+    .sub { display: flex; gap: 8px; margin: 8px 0 12px; }
+    .sub button {
+      flex: 1; border: 0; border-radius: 10px; padding: 8px; font-weight: 700;
+      background: #e8eee9; color: var(--muted); cursor: pointer;
+    }
+    .sub button[aria-selected="true"] { background: var(--primary); color: #fff; }
+    .upload {
+      border: 1px dashed var(--border); border-radius: 12px; padding: 18px; text-align: center;
+      background: #f7faf7; font-size: 13px; color: var(--muted);
+    }
+    .check { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0; font-size: 13px; font-weight: 600; }
+    .multi {
+      display: none; border: 1px dashed var(--border); border-radius: 10px; padding: 10px; background: #f9fbf9;
+    }
+    .multi.open { display: block; }
+    .multi .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .multi label { font-size: 12px; display: inline-flex; gap: 4px; align-items: center; }
+    .composer {
+      border: 1px solid var(--border); border-radius: 12px; padding: 10px; background: #fff; margin-top: 10px;
+    }
+    .composer .targets { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; margin-bottom: 8px; }
+    .composer input[type="text"] {
+      width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-size: 14px;
+    }
+    .btn {
+      margin-top: 8px; border: 0; background: var(--primary); color: #fff; border-radius: 8px;
+      padding: 10px 14px; font-weight: 700; cursor: pointer;
+    }
+    .ghost { background: #eef3ef; color: var(--text); }
+    .ban {
+      margin: 12px 16px 16px; padding: 10px; border-radius: 10px; background: #ecfdf5;
+      border: 1px solid #a7f3d0; font-size: 12px; color: #065f46;
+    }
+    .note { font-size: 11px; color: var(--muted); margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="phone" data-zq="196" data-no-draft-price="true" id="app">
+    <header>
+      <h1>涨球乐 · 教练</h1>
+      <p>ZQ-196 预览：无价签 · 视频默认不发真人</p>
+    </header>
+
+    <section class="personas" data-coach-chat-personas="true" style="padding:12px 16px 0">
+      <div class="card" data-coach-kind="zhangqiu">
+        <strong>AI 教练</strong>
+        <div class="spec">擅长正手、反手、发球</div>
+        <div class="free" data-coach-free-remaining="true">对话免费 10/10 · 视频免费 5/5</div>
+      </div>
+      <div class="card" data-coach-kind="network">
+        <strong>南哥</strong>
+        <div class="spec">T立方最佳教练员</div>
+        <div class="free" data-coach-free-remaining="true">真人免费 1/1</div>
+      </div>
+    </section>
+
+    <div class="tabs" role="tablist">
+      <button class="tab" id="tab-dialog" aria-selected="true" data-coach-main-tab-btn="dialog">对话指导</button>
+      <button class="tab" id="tab-video" aria-selected="false" data-coach-main-tab-btn="video">视频指导</button>
+    </div>
+
+    <section class="panel active" id="panel-dialog" data-coach-panel="dialog-guidance">
+      <div class="composer" data-coach-composer="dual" data-no-draft-price="true">
+        <div class="targets">
+          <label><input type="checkbox" checked /> 发给 AI 教练 <span class="free">对话免费 10/10</span></label>
+          <label><input type="checkbox" id="dlg-net" /> 发给真实教练 <span class="free">真人免费 1/1</span></label>
+        </div>
+        <div class="multi" id="dlg-multi" data-multi-network-coach-targets="true">
+          <div class="note">多选或全选收件教练</div>
+          <div class="row">
+            <button class="btn ghost" type="button">全选</button>
+            <button class="btn ghost" type="button">清空</button>
+          </div>
+          <div class="row">
+            <label><input type="checkbox" /> 测试教练</label>
+            <label><input type="checkbox" /> 南哥</label>
+            <label><input type="checkbox" /> 许曙东</label>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" /> 同一问题同时发给双方</label>
+        <input type="text" placeholder="说说你想学什么…" />
+        <button class="btn" type="button">发送</button>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-video" data-coach-panel="video-guidance">
+      <div class="sub" role="tablist">
+        <button aria-selected="true">动作指导</button>
+        <button aria-selected="false">全场视频指导</button>
+      </div>
+      <div class="upload" data-ai-video-upload="true">上传挥拍短片 → AI 动作指导</div>
+      <div class="free" style="margin-top:10px" data-coach-free-remaining="true">视频免费 5/5 · 真人免费 1/1</div>
+      <label class="check" data-video-send-to-coach="true">
+        <input type="checkbox" id="video-send" data-video-send-to-coach-input="true" />
+        <span>是否要发给教练</span>
+      </label>
+      <div class="multi" id="video-multi" data-video-coach-multiselect="true">
+        <div class="note">城市 · 无锡</div>
+        <div class="row">
+          <button class="btn ghost" type="button">全选</button>
+          <button class="btn ghost" type="button">清空</button>
+        </div>
+        <div class="row">
+          <label><input type="checkbox" /> 测试教练</label>
+          <label><input type="checkbox" /> 南哥</label>
+          <label><input type="checkbox" /> 许曙东</label>
+        </div>
+        <input type="text" placeholder="给教练留言（可选）…" style="width:100%;margin-top:8px;padding:8px;border:1px solid var(--border);border-radius:8px" />
+        <button class="btn" type="button">发送</button>
+      </div>
+    </section>
+
+    <div class="ban" data-smoke-assert="no-draft-price">
+      断言区：本页无价签、无人民币价目 chip；仅免费数字；视频默认不展开教练多选。
+    </div>
+  </div>
+
+  <script>
+    const tabDialog = document.getElementById("tab-dialog");
+    const tabVideo = document.getElementById("tab-video");
+    const panelDialog = document.getElementById("panel-dialog");
+    const panelVideo = document.getElementById("panel-video");
+    tabDialog.onclick = () => {
+      tabDialog.setAttribute("aria-selected", "true");
+      tabVideo.setAttribute("aria-selected", "false");
+      panelDialog.classList.add("active");
+      panelVideo.classList.remove("active");
+    };
+    tabVideo.onclick = () => {
+      tabVideo.setAttribute("aria-selected", "true");
+      tabDialog.setAttribute("aria-selected", "false");
+      panelVideo.classList.add("active");
+      panelDialog.classList.remove("active");
+    };
+    const videoSend = document.getElementById("video-send");
+    const videoMulti = document.getElementById("video-multi");
+    videoSend.addEventListener("change", () => {
+      videoMulti.classList.toggle("open", videoSend.checked);
+    });
+    const dlgNet = document.getElementById("dlg-net");
+    const dlgMulti = document.getElementById("dlg-multi");
+    dlgNet.addEventListener("change", () => {
+      dlgMulti.classList.toggle("open", dlgNet.checked);
+    });
+  </script>
+</body>
+</html>

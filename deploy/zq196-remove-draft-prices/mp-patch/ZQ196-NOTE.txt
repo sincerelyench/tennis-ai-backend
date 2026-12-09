@@ -1,0 +1,7 @@
+ZQ-196 · 小程序 / 四端
+
+- 网页 kit：deploy/zq196-remove-draft-prices/
+- 产品：去掉【草案】价签；AI 视频下「是否要发给教练」默认关；长介绍去掉；保留免费额度数字。
+- 小程序以燕青本机 /Users/yanqing/Downloads/mp-weixin 同步为准；本目录不直接改包。
+- APK/IPA WebView 随网页 off-box build 发布。
+- 禁生产本机 next build。
