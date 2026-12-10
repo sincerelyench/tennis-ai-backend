@@ -1,0 +1,27 @@
+涨球乐 · ZQ-197 小程序补丁
+==========================
+日期：2026-12-10
+
+问题
+----
+排行榜约球/挑战会跳到「微信订阅消息」页；点完（同意或拒绝）后 web-view
+被 redirectTo 整页重载，丢失约球弹窗/目标人/发送步骤。
+
+修复（本目录）
+--------------
+1. pages/subscribe/subscribe.js
+   - leaveSubscribe：有页面栈时 wx.navigateBack（保留 web-view React 状态）
+   - 同意 / 拒绝 / 跳过 / 失败都返回约球；拒绝不挡发送
+2. utils/subscribe.js + config.js
+   - invite_accepted 复用约球邀请模板 y3dQG1ss-…
+   - 同一 template id 给多个事件记额度（发起方才能收到「邀请被接受」）
+3. H5（opt-patch，异机构建）
+   - 先发站内约球，再可选订阅；sessionStorage pendingInvite 冷启动兜底
+   - 对方应战后 notifySubscribe(invite_accepted) → 发起方微信（模板回退 INVITE）
+
+燕青本机
+--------
+同步到：/Users/yanqing/Downloads/mp-weixin
+（pages/subscribe、utils/subscribe.js、config.js；web.js 可不动）
+
+站内通知仍保留。与交换微信号无关。禁止生产机 next build。
