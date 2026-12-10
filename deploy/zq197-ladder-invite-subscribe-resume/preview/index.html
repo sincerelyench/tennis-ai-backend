@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>ZQ-197 · 约球订阅恢复预览</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 24px; max-width: 720px; line-height: 1.5; }
+      code { background: #f4f4f5; padding: 0.1em 0.35em; border-radius: 4px; }
+      .ok { color: #15803d; }
+      .step { border-left: 3px solid #2563eb; padding-left: 12px; margin: 16px 0; }
+    </style>
+  </head>
+  <body>
+    <h1>ZQ-197 排行榜约球 × 订阅消息</h1>
+    <p class="ok">修复目标：订阅授权（同意/拒绝）后回到约球；发起方应战推送走微信。</p>
+    <div class="step">
+      <strong>1. 排行榜点挑战</strong>
+      <p>先 <code>POST /api/friends/intros</code>（站内通知必达），再可选打开订阅页。</p>
+    </div>
+    <div class="step">
+      <strong>2. 订阅页</strong>
+      <p><code>navigateBack</code> 回 web-view，不 <code>redirectTo</code> 重载；拒绝也回约球。</p>
+    </div>
+    <div class="step">
+      <strong>3. 对方应战</strong>
+      <p><code>invite_accepted</code> → 发起方；模板可复用 <code>y3dQG1ss-…</code>（thing1/2/13）。</p>
+    </div>
+    <p>sessionStorage key：<code>zq_pending_ladder_invite_v1</code>（冷启动兜底）。</p>
+  </body>
+</html>
