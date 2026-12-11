@@ -14,13 +14,7 @@ MARK = "ZQ-202 hide-coach-tab"
 
 
 def ensure_import(text: str) -> str:
-    if "SHOW_COACH_TAB" in text and "from \"@/lib/feature-flags\"" in text:
-        # already imports SHOW_COACH_TAB somehow
-        if re.search(
-            r'import\s*\{[^}]*SHOW_COACH_TAB[^}]*\}\s*from\s*"@/lib/feature-flags"',
-            text,
-        ):
-            return text
+    # Always expand feature-flags import to include SHOW_COACH_TAB + COACH_HIDDEN_REDIRECT
     # Expand existing feature-flags import
     pat = re.compile(
         r'import\s*\{\s*([^}]+)\s*\}\s*from\s*"@/lib/feature-flags"\s*;'

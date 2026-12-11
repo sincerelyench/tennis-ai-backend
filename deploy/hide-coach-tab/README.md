@@ -15,6 +15,7 @@
 | `opt-patch/lib/feature-flags.ts` | `SHOW_COACH_TAB = false` |
 | `opt-patch/app/(main)/coach/layout.tsx` | `/coach*` → `/ladder` |
 | `scripts/inject-app-shell-hide-coach.py` | 底栏过滤 + `GUEST_OK` 去掉 coach + 客户端兜底 redirect |
+| `scripts/inject-middleware-hide-coach.py` | `/coach` → `/ladder` **在登录墙前**（游客也不卡 `login?next=/coach`） |
 | `scripts/apply-patch-only.sh` | 只打源码补丁，不构建 |
 | `scripts/apply-on-server.sh` | 打补丁后走 off-box 同步或拒绝本机构建 |
 | `mp-patch/HIDE-COACH-TAB-NOTE.txt` | 四端说明 |

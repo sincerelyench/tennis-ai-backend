@@ -37,6 +37,13 @@ chown tennis:tennis "$ROOT/app/(main)/coach/layout.tsx" 2>/dev/null || true
 echo "==> Inject app-shell SHOW_COACH_TAB filter (surgical)"
 python3 "$PATCH_DIR/scripts/inject-app-shell-hide-coach.py" "$ROOT"
 
+echo "==> Inject middleware /coach → ladder before auth wall"
+if [[ -e "$ROOT/middleware.ts" ]]; then
+  mkdir -p "$BACKUP"
+  cp -a "$ROOT/middleware.ts" "$BACKUP/middleware.ts"
+fi
+python3 "$PATCH_DIR/scripts/inject-middleware-hide-coach.py" "$ROOT"
+
 echo "BACKUP=$BACKUP"
 grep -n 'SHOW_COACH_TAB\|SHOW_ANALYSIS_TAB\|COACH_HIDDEN_REDIRECT' "$ROOT/lib/feature-flags.ts" || true
 echo "OK: sources patched; build off-box then sync-next-artifact."
