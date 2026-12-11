@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>涨球乐 · 底栏隐藏教练（预览）</title>
+  <style>
+    :root {
+      --bg: #f4f7f2;
+      --ink: #14261a;
+      --muted: #5b6b60;
+      --line: #d5e0d8;
+      --primary: #1f7a4c;
+      --card: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
+      background: linear-gradient(180deg, #e8f2ea 0%, var(--bg) 40%, #eef3ef 100%);
+      color: var(--ink);
+      min-height: 100vh;
+    }
+    .phone {
+      max-width: 420px;
+      margin: 24px auto;
+      min-height: 720px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      box-shadow: 0 18px 40px rgba(20, 38, 26, 0.08);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+    header {
+      height: 56px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      font-weight: 700;
+      font-size: 18px;
+    }
+    main { flex: 1; padding: 20px 16px 88px; }
+    .note {
+      border-left: 3px solid var(--primary);
+      padding: 8px 12px;
+      background: #f0faf4;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    h1 { font-size: 22px; margin: 0 0 8px; }
+    p { margin: 0 0 12px; color: var(--muted); line-height: 1.5; }
+    .en { margin-top: 24px; padding-top: 16px; border-top: 1px dashed var(--line); }
+    nav {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: 64px;
+      border-top: 1px solid var(--line);
+      background: #fff;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+    }
+    nav a {
+      text-decoration: none;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-size: 11px;
+    }
+    nav a[data-active="true"] { color: var(--primary); font-weight: 700; }
+    .dot {
+      width: 20px; height: 20px; border-radius: 6px;
+      background: currentColor; opacity: 0.25;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: #e7f5ec;
+      color: var(--primary);
+      margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="phone" data-preview="hide-coach-tab">
+    <header>涨球乐</header>
+    <main>
+      <span class="badge">ZQ-202 · SHOW_COACH_TAB=false</span>
+      <h1>排行榜</h1>
+      <p>底栏暂时不显示「教练」。游客也不再露出教练入口。</p>
+      <div class="note">
+        直接打开 /tennis/coach 会安全跳到排行榜，不会白屏。<br />
+        再打开：把 SHOW_COACH_TAB 改回 true，异机构建后 sync。
+      </div>
+      <div class="en">
+        <h1>Ladder</h1>
+        <p>The Coach tab is temporarily hidden from the bottom bar (including guests). Deep links to /coach redirect to Ladder.</p>
+      </div>
+    </main>
+    <nav data-mobile-nav="global" aria-label="bottom">
+      <a data-nav-key="friends" href="#friends"><span class="dot"></span>约球</a>
+      <a data-nav-key="ladder" href="#ladder" data-active="true"><span class="dot"></span>排行榜</a>
+      <a data-nav-key="profile" href="#me"><span class="dot"></span>我的</a>
+    </nav>
+  </div>
+</body>
+</html>
