@@ -26,14 +26,16 @@ function parseLadderFormat(raw: string | null): LadderFormat {
 }
 
 function parseMetric(raw: string | null): "rating" | "points" {
-  const v = String(raw || "rating").trim().toLowerCase();
-  return v === "points" || v === "point" || v === "积分" ? "points" : "rating";
+  // ZQ-200b: default 积分降序; UI shows both columns and sorts via this param.
+  const v = String(raw || "points").trim().toLowerCase();
+  if (v === "rating" || v === "utr" || v === "评分" || v === "score") return "rating";
+  return "points";
 }
 
 /**
- * GET /api/friends/ladder?cityId=&format=singles|womens_singles&metric=rating|points
- * ZQ-200: metric=points sorts by Elo-like ladder points (initial from self-level;
- * updates only after opponent confirms a score that also feeds UTR).
+ * GET /api/friends/ladder?cityId=&format=singles|womens_singles&metric=points|rating
+ * ZQ-200b: default metric=points. Rows always include both points + rating;
+ * metric only controls sort / rank. UI shows both columns (no metric tabs).
  *
  * Guest-readable when middleware allows (prefs: 游客可看排行榜). Session optional.
  */

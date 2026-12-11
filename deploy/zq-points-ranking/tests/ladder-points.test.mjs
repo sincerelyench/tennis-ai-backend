@@ -133,7 +133,7 @@ describe("inject scripts smoke", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("inject-friends-points-ui adds metric toggle", () => {
+  it("inject-friends-points-ui adds dual sortable columns", () => {
     const dir = mkdtempSync(join(tmpdir(), "zq-fv-"));
     const file = join(dir, "friends-view.tsx");
     writeFileSync(
@@ -141,14 +141,17 @@ describe("inject scripts smoke", () => {
       `"use client";
 import { useState } from "react";
 type LadderFormat = "singles";
+type LadderRow = { id: string; name: string; rating: number; played?: boolean; projected?: boolean; rankDelta?: number | null; ratingDelta?: number | null };
 const FORMATS: LadderFormat[] = ["singles"];
 export function FriendsView() {
   const [format, setFormat] = useState<LadderFormat>("singles");
   const t = (k: string) => k;
   const cn = (...a: unknown[]) => a.filter(Boolean).join(" ");
-  const ladder: any[] = [];
+  const ladder: LadderRow[] = [];
   const introBusy = false;
   const cityId = "";
+  const cityReady = true;
+  const directoryCount = 0;
   const isSelfLadderRow = () => false;
   const openLadderPlayerDetail = (_r: unknown) => {};
   const challengeLadderRow = (_r: unknown) => {};
@@ -159,13 +162,21 @@ export function FriendsView() {
       if (!res.ok) return;
     } catch {}
   }
+  useEffect(() => {
+    if (!cityReady) return;
+    void refreshLadder();
+  }, [format, cityId, cityReady, directoryCount]);
   return (
-    <div>
+    <div data-friends-ladder-panel="true" data-ladder={format}>
       <div className="flex gap-2" data-ladder-toggle="true" role="tablist">
         {FORMATS.map((item) => (
           <button key={item} type="button">{item}</button>
         ))}
       </div>
+      {ladder.length === 0 ? (
+        <p>empty</p>
+      ) : (
+      <div>
       {ladder.map((row, index) => (
               <LadderRowView
                 key={row.id}
@@ -177,9 +188,12 @@ export function FriendsView() {
                 onChallenge={() => challengeLadderRow(row)}
               />
             ))}
+      </div>
+      )}
     </div>
   );
 }
+function useEffect(_fn: () => void, _deps: unknown[]) {}
 function LadderRowView({
   row,
   last,
@@ -201,8 +215,24 @@ function LadderRowView({
   // Plain numeric rating (no trailing ?); unplayed → small caption under score.
   const ratingLabel = row.rating.toFixed(1);
   return (
-    <div>
-      <p data-ladder-rating={row.rating}>{ratingLabel}</p>
+    <div data-ladder-row={row.id} className="flex items-start gap-3 px-4 py-3">
+      <div className="min-w-0 flex-1">
+        <div className="flex items-start justify-between gap-2">
+          <button type="button" onClick={onOpen}>{row.name}</button>
+            <div
+              className="flex shrink-0 flex-col items-end gap-0.5"
+              data-ladder-rating-block={unplayed ? "unproven" : "tested"}
+            >
+              <p
+                className="text-sm font-bold tabular-nums text-foreground"
+                data-ladder-rating={row.rating}
+                data-ladder-rating-display={ratingLabel}
+                data-ladder-untested={unplayed ? "true" : "false"}
+                data-ladder-projected={!unplayed && row.projected ? "true" : "false"}
+                aria-label={unplayed ? \`\${ratingLabel} · \${unprovenNote}\` : ratingLabel}
+              >
+                {ratingLabel}
+              </p>
               {unplayed ? (
                 <p
                   className="max-w-[8.5rem] text-right text-[10px] font-normal leading-snug text-muted-foreground"
@@ -212,6 +242,19 @@ function LadderRowView({
                   {unprovenNote}
                 </p>
               ) : null}
+            </div>
+        </div>
+      </div>
+      {selfRow ? (
+        <span
+          className="shrink-0 rounded-md bg-muted px-2 py-1 text-[11px] font-medium text-muted-foreground"
+          data-ladder-self-badge="true"
+        >
+          you
+        </span>
+      ) : (
+        <button type="button" disabled={busy} onClick={onChallenge}>go</button>
+      )}
     </div>
   );
 }
@@ -222,10 +265,12 @@ function LadderRowView({
     });
     assert.equal(r.status, 0, r.stderr || r.stdout);
     const out = readFileSync(file, "utf8");
-    assert.match(out, /ladderMetric/);
-    assert.match(out, /data-ladder-metric-toggle/);
-    assert.match(out, /metric=\{ladderMetric\}/);
-    assert.match(out, /pointsProvisional/);
+    assert.match(out, /ladderSort/);
+    assert.match(out, /data-ladder-column-headers/);
+    assert.match(out, /data-ladder-points-col/);
+    assert.match(out, /data-ladder-rating-col/);
+    assert.doesNotMatch(out, /data-ladder-metric-toggle/);
+    assert.match(out, /metric: ladderSort/);
     rmSync(dir, { recursive: true, force: true });
   });
 });

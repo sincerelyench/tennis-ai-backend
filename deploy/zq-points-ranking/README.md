@@ -19,7 +19,7 @@ E_A=\frac{1}{1+10^{(R_B-R_A)/0.8}},\quad P_A=32(E_{\text{实际}}-E_A)
 |----|------|
 | 写入 | 对方 `confirm` 且双方 id 已解析（与 UTR 同一路径）；动态 `import` 应用积分 |
 | 不计 | pending / rejected / 缺 playerId（与 `listConfirmedLadderMatches` 一致）；隐藏公开列表仍计（UTR 也计） |
-| UI | 排行榜「评分 / 积分」切换；城市过滤不变；场次不足标「暂定」 |
+| UI | 表格两列「积分」「评分」始终显示；点列头排序；**默认积分降序**；不要 Tab 切换；城市过滤不变；场次不足标「暂定」 |
 | 暂定 | 2.0–3.0：&lt;5 场；3.5：&lt;10；4.0+：&lt;15（仅展示） |
 | 本版不做 | 定级加权、重复对手衰减、新手保护、弃权、90 天衰减、赛制系数、表现加分 |
 
@@ -32,7 +32,7 @@ E_A=\frac{1}{1+10^{(R_B-R_A)/0.8}},\quad P_A=32(E_{\text{实际}}-E_A)
 | `opt-patch/app/api/friends/ladder/route.ts` | `?metric=rating\|points`；游客可读 |
 | `scripts/inject-auth-points.py` | `AuthUser.points` + `applyUserPointsDelta` |
 | `scripts/inject-confirm-points.py` | `confirmScore` 挂钩 |
-| `scripts/inject-friends-points-ui.py` | 评分/积分切换 + 暂定 |
+| `scripts/inject-friends-points-ui.py` | 双列积分|评分 + 列头排序（默认积分↓） |
 | `scripts/inject-messages-points.py` | 中英分语文案 |
 | `scripts/backfill-points-dry-run.mjs` | **只 dry-run**；禁止擅自写生产 |
 | `tests/*.mjs` | 公式 + 注入烟测 |
@@ -58,6 +58,7 @@ node deploy/zq-points-ranking/scripts/backfill-points-dry-run.mjs --fixture
 
 ## 验收
 
-1. 确认一场比分后双方 `points` 按公式变化；榜可切「积分」排序  
-2. 新用户展示初始积分；场次不足有「暂定」  
-3. 游客行为与现网排行榜一致（现网 `/ladder` 仍会登录拦截则同左）  
+1. 确认一场比分后双方 `points` 按公式变化；榜默认按积分降序，点「评分」列头可改按评分排  
+2. 两列始终同时显示；无「评分|积分」Tab  
+3. 新用户展示初始积分；场次不足有「暂定」  
+4. 游客行为与现网排行榜一致（现网 `/ladder` 仍会登录拦截则同左）  
