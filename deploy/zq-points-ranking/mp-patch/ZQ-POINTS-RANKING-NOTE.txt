@@ -1,8 +1,10 @@
-ZQ-200 / ZQ-200b · 排行榜积分维度（MVP）
+ZQ-200 / ZQ-200b / ZQ-200c · 排行榜积分维度（MVP）
 
-UI（燕青）：不要「评分/积分」Tab；两列「积分」「评分」始终显示；点列头排序；默认积分降序。
+UI（燕青）：
+- 不要「评分/积分」Tab
+- 四列：排名、名字、积分、评分
+- 战绩文案在名字下方；挑战不占独立列
+- 点列头排序；默认积分降序
 
-小程序 / APK / IPA：约球与排行榜走 WebView（yqchen.blog/tennis），与网页同源。
-本 kit 无原生页改动；清缓存或随壳更新即可。
-
+小程序 / APK / IPA：WebView 同源。禁生产机 next build；异机构建后 sync .next。
 燕青本机 mp-weixin：/Users/yanqing/Downloads/mp-weixin

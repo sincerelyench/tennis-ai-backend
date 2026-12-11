@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>涨球乐 · 积分|评分双列预览</title>
+  <title>涨球乐 · 排行榜四列预览</title>
   <style>
     :root { --bg:#0f1c14; --card:#1a2a20; --fg:#e8f0ea; --muted:#8aa193; --accent:#3d9a5f; --warn:#c4a35a; }
     body { margin:0; font-family: "PingFang SC", "Noto Sans SC", sans-serif; background:linear-gradient(160deg,#0f1c14,#1a2e22 50%,#0c1610); color:var(--fg); min-height:100vh; }
@@ -20,55 +20,52 @@
     .list { background:var(--card); border-radius:12px; overflow:hidden; }
     .row { border-bottom:1px solid #24352a; }
     .row:last-child { border-bottom:0; }
-    .rank { width:1.25rem; color:var(--accent); font-weight:700; }
+    .rank { width:1.5rem; color:var(--accent); font-weight:700; }
     .name { flex:1; min-width:0; font-weight:500; }
+    .sub { display:block; margin-top:2px; font-size:11px; color:var(--muted); font-weight:400; }
+    .chal { display:inline-block; margin-top:4px; font-size:11px; color:var(--accent); font-weight:600; }
     .pts, .rating { text-align:right; font-variant-numeric:tabular-nums; font-weight:700; }
     .pts { width:4.25rem; }
     .rating { width:3.5rem; }
     .prov { display:block; font-size:10px; color:var(--warn); font-weight:500; }
-    .chal { width:4.5rem; text-align:center; font-size:12px; color:var(--muted); }
     .note { margin-top:20px; font-size:12px; color:var(--muted); line-height:1.5; }
   </style>
 </head>
 <body>
   <main>
     <h1>本地排行</h1>
-    <p class="lead">涨球乐 · 积分与评分两列同显（点列头排序；默认积分↓）</p>
+    <p class="lead">涨球乐 · 四列：排名、名字、积分、评分（战绩在名字下）</p>
     <div class="tabs">
       <button class="on" type="button">单打</button>
       <button type="button">女单</button>
     </div>
-    <div class="list" data-ladder-column-headers="true">
+    <div class="list" data-ladder-four-cols="true">
       <div class="head" role="row">
-        <span class="rank">#</span>
-        <span class="name">本地排行</span>
+        <span class="rank">排名</span>
+        <span class="name">名字</span>
         <button class="pts on" type="button" data-ladder-sort="points">积分 ↓</button>
         <button class="rating" type="button" data-ladder-sort="rating">评分</button>
-        <span class="chal"></span>
       </div>
       <div class="row">
         <span class="rank">1</span>
-        <span class="name">陈燕青</span>
+        <span class="name">陈燕青<span class="sub">3–1 · 胜 Ivy</span><span class="chal">我</span></span>
         <span class="pts">1682.4</span>
         <span class="rating">4.3</span>
-        <span class="chal">我</span>
       </div>
       <div class="row">
         <span class="rank">2</span>
-        <span class="name">Ivy</span>
+        <span class="name">Ivy<span class="sub">1–2 · 负于 陈燕青</span><span class="chal">挑战</span></span>
         <span class="pts">1520.0<span class="prov">暂定</span></span>
         <span class="rating">3.8</span>
-        <span class="chal">挑战</span>
       </div>
       <div class="row">
         <span class="rank">3</span>
-        <span class="name">示例球友</span>
+        <span class="name">示例球友<span class="sub">评分未经比赛证明</span><span class="chal">挑战</span></span>
         <span class="pts">1400.0<span class="prov">暂定</span></span>
-        <span class="rating">3.2<span class="prov" style="color:var(--muted)">未经证明</span></span>
-        <span class="chal">挑战</span>
+        <span class="rating">3.2</span>
       </div>
     </div>
-    <p class="note">无「评分|积分」Tab。两列始终显示；点「评分」列头改按评分降序。</p>
+    <p class="note">无独立「最近战绩」列、无挑战列；战绩与挑战入口在名字下方。</p>
   </main>
 </body>
 </html>

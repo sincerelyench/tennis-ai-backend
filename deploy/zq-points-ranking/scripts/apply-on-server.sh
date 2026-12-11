@@ -57,11 +57,19 @@ fi
 echo "==> Sanity"
 grep -n "ladder points\|applyUserPointsDelta\|peekUserPoints" "$ROOT/lib/auth-store.ts" | head -12
 grep -n "ZQ-200\|applyLadderPointsAfterConfirm" "$ROOT/lib/match-scores.ts" | head -12
-grep -n "ladderSort\|column-headers\|points-col\|metricPoints\|pointsProvisional" \
-  "$ROOT/components/friends-view.tsx" | head -24
+grep -n "ladderSort\|four-cols\|name-actions\|points-col\|metricPoints\|pointsProvisional" \
+  "$ROOT/components/friends-view.tsx" | head -28
 # Must NOT keep the old metric Tab toggle
 if grep -q 'data-ladder-metric-toggle="true"' "$ROOT/components/friends-view.tsx"; then
   echo "ERROR: metric Tab toggle still present" >&2
+  exit 1
+fi
+if ! grep -q 'data-ladder-four-cols="true"' "$ROOT/components/friends-view.tsx"; then
+  echo "ERROR: four-cols header missing" >&2
+  exit 1
+fi
+if ! grep -q 'data-ladder-name-actions="true"' "$ROOT/components/friends-view.tsx"; then
+  echo "ERROR: challenge must sit under name (name-actions)" >&2
   exit 1
 fi
 grep -n "metricPoints\|pointsProvisional\|ZQ-200" "$ROOT/lib/i18n/messages.ts" | head -16

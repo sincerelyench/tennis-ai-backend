@@ -14,6 +14,7 @@ import sys
 
 MARK = "ZQ-200 ladder-points"
 MARK_B = "ZQ-200b dual-column"
+MARK_C = "ZQ-200c four-cols"  # 排名 | 名字 | 积分 | 评分；战绩在名字下；无独立挑战列
 
 SORT_STATE = f"""  // {MARK_B}: sort by points|rating (default points desc)
   const [ladderSort, setLadderSort] = useState<"points" | "rating">("points");
@@ -30,14 +31,15 @@ REFRESH_NEW = (
 )
 
 COLUMN_HEADER = f'''
-        {{/* {MARK_B}: sortable 积分 | 评分 headers */}}
+        {{/* {MARK_C}: 4 cols — 排名 | 名字 | 积分 | 评分 */}}
         <div
           className="flex items-center gap-3 border-b border-border px-4 py-2 text-[11px] font-semibold text-muted-foreground"
           data-ladder-column-headers="true"
+          data-ladder-four-cols="true"
           role="row"
         >
-          <span className="w-6 shrink-0 tabular-nums" aria-hidden>#</span>
-          <span className="min-w-0 flex-1 font-medium normal-case tracking-normal">{{t("friends.rankTitle")}}</span>
+          <span className="w-6 shrink-0 tabular-nums">{{t("friends.colRank")}}</span>
+          <span className="min-w-0 flex-1 font-medium normal-case tracking-normal">{{t("friends.colName")}}</span>
           <button
             type="button"
             role="columnheader"
@@ -66,8 +68,32 @@ COLUMN_HEADER = f'''
           >
             {{t("friends.metricRating")}}{{ladderSort === "rating" ? " ↓" : ""}}
           </button>
-          <span className="w-[4.5rem] shrink-0" aria-hidden />
         </div>
+'''
+
+# Challenge / 我 — under name, not its own column
+CHALLENGE_UNDER_NAME = f'''
+          {{/* {MARK_C}: challenge under name — not a 5th column */}}
+          <div className="mt-1" data-ladder-name-actions="true">
+            {{selfRow ? (
+              <span
+                className="text-[11px] font-medium text-muted-foreground"
+                data-ladder-self-badge="true"
+              >
+                {{t("friends.matchYou")}}
+              </span>
+            ) : (
+              <button
+                type="button"
+                data-ladder-challenge={{row.id}}
+                disabled={{busy}}
+                onClick={{onChallenge}}
+                className="text-[11px] font-semibold text-primary underline-offset-2 hover:underline disabled:opacity-60"
+              >
+                {{t("friends.matchChallenge")}}
+              </button>
+            )}}
+          </div>
 '''
 
 ROW_CALL_NEW = """            {ladder.map((row, index) => (
@@ -205,12 +231,40 @@ def inject_effect_deps(src: str) -> str:
 
 
 def inject_column_headers(src: str) -> str:
-    if 'data-ladder-column-headers="true"' in src:
+    # Upgrade older dual-col header (with challenge spacer) → four-col header
+    if 'data-ladder-four-cols="true"' in src:
         return src
-    # Prefer inserting right before empty-state / ladder list after format toggle
-    # If empty check exists: `{ladder.length === 0 ? (`
+    if 'data-ladder-column-headers="true"' in src:
+        src = re.sub(
+            r"\s*\{/\* ZQ-200b dual-column: sortable 积分 \| 评分 headers \*/\}\s*"
+            r'<div\n'
+            r'          className="flex items-center gap-3 border-b border-border px-4 py-2 text-\[11px\] font-semibold text-muted-foreground"\n'
+            r'          data-ladder-column-headers="true"\n'
+            r'          role="row"\n'
+            r'        >[\s\S]*?'
+            r'          <span className="w-\[4\.5rem\] shrink-0" aria-hidden />\n'
+            r'        </div>',
+            "\n" + COLUMN_HEADER,
+            src,
+            count=1,
+        )
+        if 'data-ladder-four-cols="true"' in src:
+            return src
+        # Looser: replace from data-ladder-column-headers through its closing div
+        m = re.search(
+            r'<div\n'
+            r'          className="flex items-center gap-3 border-b border-border px-4 py-2 text-\[11px\] font-semibold text-muted-foreground"\n'
+            r'          data-ladder-column-headers="true"\n'
+            r'(?:          data-ladder-four-cols="true"\n)?'
+            r'          role="row"\n'
+            r'        >[\s\S]*?</div>',
+            src,
+        )
+        if m:
+            return src[: m.start()] + COLUMN_HEADER.strip() + src[m.end() :]
+        raise SystemExit("inject-friends-points-ui: could not upgrade column headers")
+
     marker = "{ladder.length === 0 ? ("
-    # Find ladder panel instance (after data-friends-ladder-panel)
     panel = src.find('data-friends-ladder-panel="true"')
     if panel < 0:
         panel = src.find('data-ladder={format}')
@@ -219,6 +273,89 @@ def inject_column_headers(src: str) -> str:
     if idx < 0:
         raise SystemExit("inject-friends-points-ui: ladder empty check not found")
     return src[:idx] + COLUMN_HEADER + "\n        " + src[idx:]
+
+
+def move_challenge_under_name(src: str) -> str:
+    """ZQ-200c: remove trailing challenge column; put 挑战/我 under the name."""
+    if 'data-ladder-name-actions="true"' in src:
+        # Also drop any leftover trailing column challenge block
+        src = re.sub(
+            r"\n\s*\{selfRow \? \(\n"
+            r"\s*<span\n"
+            r'\s*className="shrink-0 rounded-md bg-muted px-2 py-1 text-\[11px\] font-medium text-muted-foreground"\n'
+            r'\s*data-ladder-self-badge="true"\n'
+            r"\s*>\n"
+            r"\s*\{t\(\"friends\.matchYou\"\)\}\n"
+            r"\s*</span>\n"
+            r"\s*\) : \(\n"
+            r"\s*<button\n"
+            r'\s*type="button"\n'
+            r"\s*data-ladder-challenge=\{row\.id\}\n"
+            r"[\s\S]*?"
+            r"\s*\{t\(\"friends\.matchChallenge\"\)\}\n"
+            r"\s*</button>\n"
+            r"\s*\)\}\n",
+            "\n",
+            src,
+            count=1,
+        )
+        return src
+
+    # Insert under-name actions after delta block (or after publicRecord / name button area)
+    row_mark = src.find("data-ladder-row={row.id}")
+    if row_mark < 0:
+        raise SystemExit("inject-friends-points-ui: data-ladder-row missing for four-cols")
+
+    points = src.find('data-ladder-points-col="true"', row_mark)
+    if points < 0:
+        raise SystemExit("inject-friends-points-ui: points-col missing before four-cols refine")
+    region = src[row_mark:points]
+    insert_at = -1
+    m = re.search(r"\{deltaLabel \? \([\s\S]*?\) : null\}\n", region)
+    if m:
+        insert_at = row_mark + m.end()
+    else:
+        m2 = re.search(r"\{publicRecord \? \([\s\S]*?\) : null\}\n", region)
+        if m2:
+            insert_at = row_mark + m2.end()
+        else:
+            # After name button / justify-between close inside name column
+            m3 = re.search(
+                r'data-ladder-player-name=\{row\.id\}[\s\S]*?</button>\n\s*</div>\n',
+                region,
+            )
+            if m3:
+                insert_at = row_mark + m3.end()
+            else:
+                insert_at = src.rfind("</div>", row_mark, points)
+
+    if insert_at < 0:
+        raise SystemExit("inject-friends-points-ui: cannot find name-column insert point")
+
+    src = src[:insert_at] + CHALLENGE_UNDER_NAME + src[insert_at:]
+
+    # Remove trailing challenge column (after rating-col)
+    src = re.sub(
+        r"\n\s*\{selfRow \? \(\n"
+        r"\s*<span\n"
+        r'\s*className="shrink-0 rounded-md bg-muted px-2 py-1 text-\[11px\] font-medium text-muted-foreground"\n'
+        r'\s*data-ladder-self-badge="true"\n'
+        r"\s*>\n"
+        r"\s*\{t\(\"friends\.matchYou\"\)\}\n"
+        r"\s*</span>\n"
+        r"\s*\) : \(\n"
+        r"\s*<button\n"
+        r'\s*type="button"\n'
+        r"\s*data-ladder-challenge=\{row\.id\}\n"
+        r"[\s\S]*?"
+        r"\s*\{t\(\"friends\.matchChallenge\"\)\}\n"
+        r"\s*</button>\n"
+        r"\s*\)\}\n",
+        "\n",
+        src,
+        count=1,
+    )
+    return src
 
 
 def inject_row_call(src: str) -> str:
@@ -439,14 +576,23 @@ def main() -> int:
     out = inject_row_call(out)
     out = inject_row_fn_signature(out)
     out = inject_dual_columns_in_row(out)
+    out = move_challenge_under_name(out)
 
-    # Final cleanup: no metric toggle, has dual cols + sort
+    # Final cleanup: no metric toggle; four cols only
     if 'data-ladder-metric-toggle="true"' in out:
         raise SystemExit("inject-friends-points-ui: metric toggle still present")
-    if 'data-ladder-column-headers="true"' not in out:
-        raise SystemExit("inject-friends-points-ui: column headers missing")
+    if 'data-ladder-four-cols="true"' not in out:
+        raise SystemExit("inject-friends-points-ui: four-cols header missing")
     if 'data-ladder-points-col="true"' not in out:
         raise SystemExit("inject-friends-points-ui: points column missing")
+    if 'data-ladder-name-actions="true"' not in out:
+        raise SystemExit("inject-friends-points-ui: name-actions (challenge under name) missing")
+    # Trailing column challenge button (h-9 primary) must be gone
+    if re.search(
+        r'data-ladder-challenge=\{row\.id\}[\s\S]{0,200}?className="h-9 shrink-0 rounded-lg bg-primary',
+        out,
+    ):
+        raise SystemExit("inject-friends-points-ui: challenge still a trailing column")
 
     if out != src:
         path.write_text(out, encoding="utf-8")
