@@ -1,6 +1,7 @@
 # ZQ-200f · 排行榜「积分」v2（累计型）
 
 产品：涨球乐。积分与 UTR「评分」分开；**累计只增**，未参赛为 **0**（废除 ELO 起分 1400）。
+量级：单场常数约 ×2，活跃最高分约 **百**（100+）。
 
 公式全文：store `internal/zq-points-v2-formula.md`（对照 `zq-points-v2-product-rules.md`）。
 

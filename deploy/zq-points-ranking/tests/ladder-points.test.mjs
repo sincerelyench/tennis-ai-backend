@@ -19,9 +19,10 @@ describe("ladder-points v2 formula", () => {
   it("TS source marks POINTS_VERSION = 2 and cumulative constants", () => {
     const ts = readFileSync(POINTS_TS, "utf8");
     assert.match(ts, /POINTS_VERSION = 2/);
-    assert.match(ts, /WIN_BASE = 12/);
-    assert.match(ts, /WIN_UPSET = 28/);
-    assert.match(ts, /LOSS_BASE = 8/);
+    assert.match(ts, /WIN_BASE = 24/);
+    assert.match(ts, /WIN_UPSET = 56/);
+    assert.match(ts, /LOSS_BASE = 16/);
+    assert.match(ts, /LOSS_GAP = 12/);
     assert.doesNotMatch(ts, /POINTS_K = 32/);
   });
 
