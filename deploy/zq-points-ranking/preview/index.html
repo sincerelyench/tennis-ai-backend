@@ -3,47 +3,72 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>涨球乐 · 积分榜 MVP 预览</title>
+  <title>涨球乐 · 积分|评分双列预览</title>
   <style>
     :root { --bg:#0f1c14; --card:#1a2a20; --fg:#e8f0ea; --muted:#8aa193; --accent:#3d9a5f; --warn:#c4a35a; }
     body { margin:0; font-family: "PingFang SC", "Noto Sans SC", sans-serif; background:linear-gradient(160deg,#0f1c14,#1a2e22 50%,#0c1610); color:var(--fg); min-height:100vh; }
-    main { max-width:420px; margin:0 auto; padding:24px 16px 48px; }
+    main { max-width:440px; margin:0 auto; padding:24px 16px 48px; }
     h1 { font-size:1.25rem; margin:0 0 4px; }
     p.lead { color:var(--muted); font-size:0.85rem; margin:0 0 20px; }
-    .tabs, .metrics { display:flex; gap:8px; margin-bottom:12px; }
-    button { flex:1; border:0; border-radius:10px; padding:10px; font-weight:600; cursor:pointer; background:#24352a; color:var(--muted); }
-    button.on { background:var(--accent); color:#fff; }
-    .row { display:flex; align-items:center; gap:12px; padding:12px 14px; background:var(--card); border-bottom:1px solid #24352a; }
-    .row:first-of-type { border-radius:12px 12px 0 0; }
-    .row:last-of-type { border-radius:0 0 12px 12px; border-bottom:0; }
+    .tabs { display:flex; gap:8px; margin-bottom:12px; }
+    .tabs button { flex:1; border:0; border-radius:10px; padding:10px; font-weight:600; cursor:pointer; background:#24352a; color:var(--muted); }
+    .tabs button.on { background:var(--accent); color:#fff; }
+    .head, .row { display:flex; align-items:flex-start; gap:12px; padding:10px 14px; }
+    .head { color:var(--muted); font-size:11px; font-weight:600; border-bottom:1px solid #24352a; }
+    .head button { border:0; background:transparent; color:inherit; font:inherit; cursor:pointer; text-align:right; }
+    .head button.on { color:var(--accent); }
+    .list { background:var(--card); border-radius:12px; overflow:hidden; }
+    .row { border-bottom:1px solid #24352a; }
+    .row:last-child { border-bottom:0; }
     .rank { width:1.25rem; color:var(--accent); font-weight:700; }
-    .name { flex:1; font-weight:500; }
-    .pts { text-align:right; font-variant-numeric:tabular-nums; font-weight:700; }
+    .name { flex:1; min-width:0; font-weight:500; }
+    .pts, .rating { text-align:right; font-variant-numeric:tabular-nums; font-weight:700; }
+    .pts { width:4.25rem; }
+    .rating { width:3.5rem; }
     .prov { display:block; font-size:10px; color:var(--warn); font-weight:500; }
+    .chal { width:4.5rem; text-align:center; font-size:12px; color:var(--muted); }
     .note { margin-top:20px; font-size:12px; color:var(--muted); line-height:1.5; }
   </style>
 </head>
 <body>
   <main>
     <h1>本地排行</h1>
-    <p class="lead">涨球乐 · 评分与积分并列（预览示意，非生产数据）</p>
+    <p class="lead">涨球乐 · 积分与评分两列同显（点列头排序；默认积分↓）</p>
     <div class="tabs">
       <button class="on" type="button">单打</button>
       <button type="button">女单</button>
     </div>
-    <div class="metrics" data-ladder-metric-toggle="true">
-      <button type="button">评分</button>
-      <button class="on" type="button" data-ladder-metric="points">积分</button>
+    <div class="list" data-ladder-column-headers="true">
+      <div class="head" role="row">
+        <span class="rank">#</span>
+        <span class="name">本地排行</span>
+        <button class="pts on" type="button" data-ladder-sort="points">积分 ↓</button>
+        <button class="rating" type="button" data-ladder-sort="rating">评分</button>
+        <span class="chal"></span>
+      </div>
+      <div class="row">
+        <span class="rank">1</span>
+        <span class="name">陈燕青</span>
+        <span class="pts">1682.4</span>
+        <span class="rating">4.3</span>
+        <span class="chal">我</span>
+      </div>
+      <div class="row">
+        <span class="rank">2</span>
+        <span class="name">Ivy</span>
+        <span class="pts">1520.0<span class="prov">暂定</span></span>
+        <span class="rating">3.8</span>
+        <span class="chal">挑战</span>
+      </div>
+      <div class="row">
+        <span class="rank">3</span>
+        <span class="name">示例球友</span>
+        <span class="pts">1400.0<span class="prov">暂定</span></span>
+        <span class="rating">3.2<span class="prov" style="color:var(--muted)">未经证明</span></span>
+        <span class="chal">挑战</span>
+      </div>
     </div>
-    <div>
-      <div class="row"><span class="rank">1</span><span class="name">陈燕青</span><span class="pts">1682.4</span></div>
-      <div class="row"><span class="rank">2</span><span class="name">Ivy</span><span class="pts">1520.0<span class="prov">暂定</span></span></div>
-      <div class="row"><span class="rank">3</span><span class="name">示例球友</span><span class="pts">1400.0<span class="prov">暂定</span></span></div>
-    </div>
-    <p class="note">
-      E = 1/(1+10^((R<sub>B</sub>−R<sub>A</sub>)/0.8))；Δ = 32×(实际−E)。<br />
-      对方确认比分后写入；历史场次回填须燕青同意。
-    </p>
+    <p class="note">无「评分|积分」Tab。两列始终显示；点「评分」列头改按评分降序。</p>
   </main>
 </body>
 </html>

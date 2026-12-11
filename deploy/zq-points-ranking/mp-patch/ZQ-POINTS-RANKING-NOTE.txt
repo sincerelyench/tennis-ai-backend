@@ -1,7 +1,8 @@
-ZQ-200 · 排行榜积分维度（MVP）
+ZQ-200 / ZQ-200b · 排行榜积分维度（MVP）
+
+UI（燕青）：不要「评分/积分」Tab；两列「积分」「评分」始终显示；点列头排序；默认积分降序。
 
 小程序 / APK / IPA：约球与排行榜走 WebView（yqchen.blog/tennis），与网页同源。
-本 kit 无原生页改动；清缓存或随壳更新即可看到「评分 / 积分」切换。
+本 kit 无原生页改动；清缓存或随壳更新即可。
 
 燕青本机 mp-weixin：/Users/yanqing/Downloads/mp-weixin
-无需单独改 subscribe / web 页（除非壳层白名单拦了新 API 参数 metric=）。
