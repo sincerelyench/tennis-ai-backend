@@ -427,6 +427,21 @@ def inject_row_fn_signature(src: str) -> str:
     return src
 
 
+POINTS_LABEL_INT = (
+    '  const pointsLabel =\n'
+    '    pointsValue == null ? "—" : String(Math.round(pointsValue));\n'
+)
+
+POINTS_LABEL_LEGACY = (
+    "  const pointsLabel =\n"
+    '    pointsValue == null\n'
+    '      ? "—"\n'
+    "      : Number.isInteger(pointsValue)\n"
+    "        ? String(pointsValue)\n"
+    "        : pointsValue.toFixed(1);\n"
+)
+
+
 def inject_helpers(src: str) -> str:
     """Ensure pointsLabel + ratingLabel helpers exist in LadderRowView."""
     if (
@@ -434,7 +449,7 @@ def inject_helpers(src: str) -> str:
         and "provisionalNote" in src
         and "const ratingLabel = row.rating.toFixed(3)" in src
     ):
-        # Strip leftover metric ternary ratingLabel if any
+        # Already dual-col; integer/3dp upgrades run later
         return src
 
     # Already dual-col at 1dp → bump display to 3dp (燕青 2026-12-11)
@@ -450,19 +465,13 @@ def inject_helpers(src: str) -> str:
         )
 
     dual_helpers = f"""  // Plain numeric rating (no trailing ?); unplayed → small caption under score.
-  // {MARK_B} dual columns: always show points + rating; 评分 to 3dp (e.g. 7.5xx)
+  // {MARK_B} dual columns: always show points + rating; 积分整数 / 评分 3dp
   const pointsValue =
     typeof (row as {{ points?: number }}).points === "number"
       ? (row as {{ points: number }}).points
       : null;
   const pointsProvisional = (row as {{ pointsProvisional?: boolean }}).pointsProvisional === true;
-  const pointsLabel =
-    pointsValue == null
-      ? "—"
-      : Number.isInteger(pointsValue)
-        ? String(pointsValue)
-        : pointsValue.toFixed(1);
-  const ratingLabel = row.rating.toFixed(3);
+{POINTS_LABEL_INT}  const ratingLabel = row.rating.toFixed(3);
   const provisionalNote = t("friends.pointsProvisional");
 """
 
@@ -518,6 +527,32 @@ def upgrade_rating_three_decimals(src: str) -> str:
         '            data-ladder-untested-hint="true"',
         'className="max-w-[4.5rem] text-right text-[10px] font-normal leading-snug text-muted-foreground"\n'
         '            data-ladder-untested-hint="true"',
+    )
+    return src
+
+
+def upgrade_points_integer_display(src: str) -> str:
+    """Idempotent: 积分列不要小数点 — Math.round 整数显示（燕青）。"""
+    if POINTS_LABEL_LEGACY in src:
+        src = src.replace(POINTS_LABEL_LEGACY, POINTS_LABEL_INT)
+    src = re.sub(
+        r"  const pointsLabel =\n"
+        r'    pointsValue == null\n'
+        r'      \? "—"\n'
+        r"      : Number\.isInteger\(pointsValue\)\n"
+        r"        \? String\(pointsValue\)\n"
+        r"        : pointsValue\.toFixed\(1\);\n",
+        POINTS_LABEL_INT,
+        src,
+        count=1,
+    )
+    src = src.replace(
+        "ladderDetail.points.toFixed(1)",
+        "String(Math.round(ladderDetail.points))",
+    )
+    src = src.replace(
+        "Number(ladderDetail.points).toFixed(1)",
+        "String(Math.round(Number(ladderDetail.points)))",
     )
     return src
 
@@ -627,8 +662,9 @@ def main() -> int:
     out = inject_dual_columns_in_row(out)
     out = move_challenge_under_name(out)
     out = upgrade_rating_three_decimals(out)
+    out = upgrade_points_integer_display(out)
 
-    # Final cleanup: no metric toggle; four cols only; 评分 3dp
+    # Final cleanup: no metric toggle; four cols; 评分 3dp; 积分整数
     if 'data-ladder-metric-toggle="true"' in out:
         raise SystemExit("inject-friends-points-ui: metric toggle still present")
     if 'data-ladder-four-cols="true"' not in out:
@@ -641,6 +677,10 @@ def main() -> int:
         raise SystemExit("inject-friends-points-ui: rating must use toFixed(3)")
     if "const ratingLabel = row.rating.toFixed(1)" in out:
         raise SystemExit("inject-friends-points-ui: leftover toFixed(1) ratingLabel")
+    if "String(Math.round(pointsValue))" not in out:
+        raise SystemExit("inject-friends-points-ui: points must use Math.round")
+    if "pointsValue.toFixed(1)" in out:
+        raise SystemExit("inject-friends-points-ui: leftover points toFixed(1)")
     # Trailing column challenge button (h-9 primary) must be gone
     if re.search(
         r'data-ladder-challenge=\{row\.id\}[\s\S]{0,200}?className="h-9 shrink-0 rounded-lg bg-primary',
