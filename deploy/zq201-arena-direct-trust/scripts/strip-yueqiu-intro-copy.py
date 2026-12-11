@@ -38,6 +38,46 @@ PATTERNS = [
 ]
 
 
+def blank_message_hints(path: pathlib.Path) -> None:
+    text = path.read_text(encoding="utf-8")
+    replacements = [
+        (
+            'matchFlowHint: "Match a player first, then message or meet offline to set time and court.",',
+            'matchFlowHint: "",',
+        ),
+        (
+            'arenaHostHint: "Set time and/or venue and preferred level, then wait for a challenger.",',
+            'arenaHostHint: "",',
+        ),
+        (
+            'arenaBoardHint: "Open, upcoming, and finished arenas in this city — visible to everyone.",',
+            'arenaBoardHint: "",',
+        ),
+        (
+            'matchFlowHint: "先匹配到人，再通过站内留言或线下沟通约定时间和场地。",',
+            'matchFlowHint: "",',
+        ),
+        (
+            'arenaHostHint: "先定时间和/或场地，以及想匹配的水平，然后等人来应战。",',
+            'arenaHostHint: "",',
+        ),
+        (
+            'arenaBoardHint: "本城进行中、未来与已结束的擂台及结果，全员可见。",',
+            'arenaBoardHint: "",',
+        ),
+    ]
+    changed = 0
+    for old, new in replacements:
+        if old in text:
+            text = text.replace(old, new, 1)
+            changed += 1
+    if changed:
+        path.write_text(text, encoding="utf-8")
+        print(f"blanked {changed} hint strings in {path}")
+    else:
+        print(f"messages hints already blank/absent: {path}")
+
+
 def strip_friends(path: pathlib.Path) -> None:
     text = path.read_text(encoding="utf-8")
     changed = []
@@ -47,10 +87,13 @@ def strip_friends(path: pathlib.Path) -> None:
             text = new
             changed.append(name)
     if not changed:
-        # Already clean?
         if all(
             x not in text
-            for x in ("data-match-flow-hint", "data-arena-host-hint", 't("friends.arenaBoardHint")')
+            for x in (
+                "data-match-flow-hint",
+                "data-arena-host-hint",
+                't("friends.arenaBoardHint")',
+            )
         ):
             print(f"already stripped: {path}")
             return
@@ -67,6 +110,7 @@ def main() -> None:
         strip_friends(arg)
         return
     strip_friends(arg / "components/friends-view.tsx")
+    blank_message_hints(arg / "lib/i18n/messages.ts")
 
 
 if __name__ == "__main__":
