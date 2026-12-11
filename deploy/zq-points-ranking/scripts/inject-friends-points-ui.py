@@ -30,18 +30,6 @@ REFRESH_NEW = (
     "      const res = await fetch(`/tennis/api/friends/ladder?${q}`, { credentials: \"include\" });\n"
 )
 
-
-# Live / ZQ-164 nested load(cid) helper inside refreshLadder.
-REFRESH_LIVE_NEW = (
-    f"        // {MARK_B}: metric follows column sort (default points)\n"
-    "        const q = new URLSearchParams({\n"
-    "          format,\n"
-    "          cityId: cid || \"\",\n"
-    "          metric: ladderSort,\n"
-    "        });\n"
-    "        const res = await fetch(`/tennis/api/friends/ladder?${q}`, { credentials: \"include\" });\n"
-)
-
 COLUMN_HEADER = f'''
         {{/* {MARK_C}: 4 cols — 排名 | 名字 | 积分 | 评分 */}}
         <div
@@ -220,24 +208,9 @@ def inject_refresh(src: str) -> str:
         r"\s*const res = await fetch\(`/tennis/api/friends/ladder\?\$\{q\}`, \{ credentials: \"include\" \}\);",
     )
     m = pat.search(src)
-    if m:
-        return src[: m.start()] + REFRESH_NEW + src[m.end() :]
-    # Nested load(cid) on live trees
-    for city_key, replacement in (("cid", REFRESH_LIVE_NEW), ("cityId", REFRESH_NEW)):
-        pat2 = re.compile(
-            rf"const q = new URLSearchParams\(\\{{ format, cityId: {city_key} \\|\| \"\" \\}}\\);\n"
-            rf"\s*const res = await fetch\(`/tennis/api/friends/ladder\?\$\\{{q}}`, \\{{ credentials: \"include\" \\}}\\);",
-        )
-        # simpler literal patterns:
-        pass
-    pat_cid = re.compile(
-        r"const q = new URLSearchParams\(\{ format, cityId: cid \|\| \"\" \}\);\n"
-        r"\s*const res = await fetch\(`/tennis/api/friends/ladder\?\$\{q\}`, \{ credentials: \"include\" \}\);",
-    )
-    m2 = pat_cid.search(src)
-    if m2:
-        return src[: m2.start()] + REFRESH_LIVE_NEW + src[m2.end() :]
-    raise SystemExit("inject-friends-points-ui: refreshLadder fetch not found")
+    if not m:
+        raise SystemExit("inject-friends-points-ui: refreshLadder fetch not found")
+    return src[: m.start()] + REFRESH_NEW + src[m.end() :]
 
 
 def inject_effect_deps(src: str) -> str:
@@ -456,12 +429,28 @@ def inject_row_fn_signature(src: str) -> str:
 
 def inject_helpers(src: str) -> str:
     """Ensure pointsLabel + ratingLabel helpers exist in LadderRowView."""
-    if "pointsLabel" in src and "provisionalNote" in src and "const ratingLabel = row.rating.toFixed(1)" in src:
+    if (
+        "pointsLabel" in src
+        and "provisionalNote" in src
+        and "const ratingLabel = row.rating.toFixed(3)" in src
+    ):
         # Strip leftover metric ternary ratingLabel if any
         return src
 
+    # Already dual-col at 1dp → bump display to 3dp (燕青 2026-12-11)
+    if (
+        "pointsLabel" in src
+        and "provisionalNote" in src
+        and "const ratingLabel = row.rating.toFixed(1)" in src
+    ):
+        return src.replace(
+            "const ratingLabel = row.rating.toFixed(1);",
+            "const ratingLabel = row.rating.toFixed(3);",
+            1,
+        )
+
     dual_helpers = f"""  // Plain numeric rating (no trailing ?); unplayed → small caption under score.
-  // {MARK_B} dual columns: always show points + rating
+  // {MARK_B} dual columns: always show points + rating; 评分 to 3dp (e.g. 7.5xx)
   const pointsValue =
     typeof (row as {{ points?: number }}).points === "number"
       ? (row as {{ points: number }}).points
@@ -473,7 +462,7 @@ def inject_helpers(src: str) -> str:
       : Number.isInteger(pointsValue)
         ? String(pointsValue)
         : pointsValue.toFixed(1);
-  const ratingLabel = row.rating.toFixed(1);
+  const ratingLabel = row.rating.toFixed(3);
   const provisionalNote = t("friends.pointsProvisional");
 """
 
@@ -492,12 +481,45 @@ def inject_helpers(src: str) -> str:
     if stock in src:
         return src.replace(stock, dual_helpers, 1)
 
+    stock3 = (
+        "  // Plain numeric rating (no trailing ?); unplayed → small caption under score.\n"
+        "  const ratingLabel = row.rating.toFixed(3);\n"
+    )
+    if stock3 in src and "pointsLabel" not in src:
+        return src.replace(stock3, dual_helpers, 1)
+
     needle = '  const unprovenNote = t("friends.seedOnly");\n'
     if needle in src and "pointsLabel" not in src:
         return src.replace(needle, needle + dual_helpers, 1)
 
     raise SystemExit("inject-friends-points-ui: rating helpers anchor not found")
 
+
+def upgrade_rating_three_decimals(src: str) -> str:
+    """Idempotent: 评分 display to 3dp + slightly wider column for 7.5xx."""
+    src = src.replace(
+        "const ratingLabel = row.rating.toFixed(1);",
+        "const ratingLabel = row.rating.toFixed(3);",
+    )
+    # Detail sheet when present
+    src = src.replace(
+        "ladderDetail.rating.toFixed(1)",
+        "ladderDetail.rating.toFixed(3)",
+    )
+    # Widen rating col for three decimals (4.300 / 7.512)
+    src = src.replace(
+        'className="flex w-[3.5rem] shrink-0 flex-col items-end gap-0.5"\n'
+        '        data-ladder-rating-col="true"',
+        'className="flex w-[4.5rem] shrink-0 flex-col items-end gap-0.5"\n'
+        '        data-ladder-rating-col="true"',
+    )
+    src = src.replace(
+        'className="max-w-[3.5rem] text-right text-[10px] font-normal leading-snug text-muted-foreground"\n'
+        '            data-ladder-untested-hint="true"',
+        'className="max-w-[4.5rem] text-right text-[10px] font-normal leading-snug text-muted-foreground"\n'
+        '            data-ladder-untested-hint="true"',
+    )
+    return src
 
 def inject_dual_columns_in_row(src: str) -> str:
     """Replace single trailing rating block with 积分 + 评分 columns."""
@@ -547,7 +569,7 @@ def _replace_rating_with_dual(src: str) -> str:
         ) : null}}
       </div>
       <div
-        className="flex w-[3.5rem] shrink-0 flex-col items-end gap-0.5"
+        className="flex w-[4.5rem] shrink-0 flex-col items-end gap-0.5"
         data-ladder-rating-col="true"
         data-ladder-rating-block={{unplayed ? "unproven" : "tested"}}
       >
@@ -563,7 +585,7 @@ def _replace_rating_with_dual(src: str) -> str:
         </p>
         {{unplayed ? (
           <p
-            className="max-w-[3.5rem] text-right text-[10px] font-normal leading-snug text-muted-foreground"
+            className="max-w-[4.5rem] text-right text-[10px] font-normal leading-snug text-muted-foreground"
             data-ladder-untested-hint="true"
             data-ladder-unproven-note="true"
           >
@@ -604,8 +626,9 @@ def main() -> int:
     out = inject_row_fn_signature(out)
     out = inject_dual_columns_in_row(out)
     out = move_challenge_under_name(out)
+    out = upgrade_rating_three_decimals(out)
 
-    # Final cleanup: no metric toggle; four cols only
+    # Final cleanup: no metric toggle; four cols only; 评分 3dp
     if 'data-ladder-metric-toggle="true"' in out:
         raise SystemExit("inject-friends-points-ui: metric toggle still present")
     if 'data-ladder-four-cols="true"' not in out:
@@ -614,13 +637,16 @@ def main() -> int:
         raise SystemExit("inject-friends-points-ui: points column missing")
     if 'data-ladder-name-actions="true"' not in out:
         raise SystemExit("inject-friends-points-ui: name-actions (challenge under name) missing")
+    if "const ratingLabel = row.rating.toFixed(3)" not in out:
+        raise SystemExit("inject-friends-points-ui: rating must use toFixed(3)")
+    if "const ratingLabel = row.rating.toFixed(1)" in out:
+        raise SystemExit("inject-friends-points-ui: leftover toFixed(1) ratingLabel")
     # Trailing column challenge button (h-9 primary) must be gone
     if re.search(
         r'data-ladder-challenge=\{row\.id\}[\s\S]{0,200}?className="h-9 shrink-0 rounded-lg bg-primary',
         out,
     ):
         raise SystemExit("inject-friends-points-ui: challenge still a trailing column")
-
     if out != src:
         path.write_text(out, encoding="utf-8")
         print(f"patched {path}")

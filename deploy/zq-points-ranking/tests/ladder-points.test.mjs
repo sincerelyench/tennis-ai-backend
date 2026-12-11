@@ -273,9 +273,62 @@ function LadderRowView({
     assert.match(out, /data-ladder-points-col/);
     assert.match(out, /data-ladder-rating-col/);
     assert.match(out, /data-ladder-name-actions/);
+    assert.match(out, /const ratingLabel = row\.rating\.toFixed\(3\)/);
+    assert.doesNotMatch(out, /const ratingLabel = row\.rating\.toFixed\(1\)/);
     assert.doesNotMatch(out, /data-ladder-metric-toggle/);
     assert.doesNotMatch(out, /w-\[4\.5rem\] shrink-0" aria-hidden/);
     assert.match(out, /metric: ladderSort/);
+    // Idempotent re-run keeps 3dp
+    const r2 = spawnSync("python3", [join(KIT, "scripts/inject-friends-points-ui.py"), file], {
+      encoding: "utf8",
+    });
+    assert.equal(r2.status, 0, r2.stderr || r2.stdout);
+    assert.match(readFileSync(file, "utf8"), /const ratingLabel = row\.rating\.toFixed\(3\)/);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("inject-local-ladder-rating3 publishes rating with round3", () => {
+    const dir = mkdtempSync(join(tmpdir(), "zq-ll-"));
+    const file = join(dir, "local-ladder.ts");
+    writeFileSync(
+      file,
+      `export function utrSeedFromSelfLevel(selfLevel: number): number {
+  return round1(selfLevel * 2.15);
+}
+
+function round1(x: number): number {
+  return Math.round(x * 10) / 10;
+}
+
+export function rateLadder(players: { id: string; name: string; ntrp: number }[]) {
+  const ratings: Record<string, number> = {};
+  const rows = players.map((p) => ({
+      ...p,
+      rank: 0,
+      rating: round1(ratings[p.id]),
+      seed: utrSeedFromSelfLevel(p.ntrp),
+      wins: 0,
+      losses: 0,
+      played: false,
+  }));
+  return rows;
+}
+`,
+    );
+    const r = spawnSync("python3", [join(KIT, "scripts/inject-local-ladder-rating3.py"), file], {
+      encoding: "utf8",
+    });
+    assert.equal(r.status, 0, r.stderr || r.stdout);
+    const out = readFileSync(file, "utf8");
+    assert.match(out, /function round3\(/);
+    assert.match(out, /ZQ-200d rating-3dp/);
+    assert.match(out, /rating: round3\(ratings\[p\.id\]\)/);
+    assert.doesNotMatch(out, /rating: round1\(ratings\[p\.id\]\)/);
+    const r2 = spawnSync("python3", [join(KIT, "scripts/inject-local-ladder-rating3.py"), file], {
+      encoding: "utf8",
+    });
+    assert.equal(r2.status, 0, r2.stderr || r2.stdout);
+    assert.equal((readFileSync(file, "utf8").match(/function round3\(/g) || []).length, 1);
     rmSync(dir, { recursive: true, force: true });
   });
 });
