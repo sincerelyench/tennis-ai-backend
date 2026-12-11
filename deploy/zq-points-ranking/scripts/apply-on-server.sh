@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# ZQ-200 · 排行榜积分维度 MVP
+# ZQ-200f · 排行榜积分 v2（累计型）
 # Copies source + surgical injects. Do NOT run next build on the prod box —
 # off-box build then sync .next (see workflows/prod-offbox-next-build.md).
 #
-# Does NOT backfill historical match points into prod. See
-# scripts/backfill-points-dry-run.mjs (ask 燕青 before any write).
+# After sync, full historical recompute:
+#   bash scripts/backup-db.sh /opt/tennis-ai
+#   CONFIRM_BACKFILL=燕青 WRITE=1 bash .../run-backfill-v2-on-server.sh /opt/tennis-ai
 set -euo pipefail
 
 ROOT="${1:-${ROOT:-/opt/tennis-ai}}"
@@ -97,8 +98,9 @@ grep -n "metric\|pointsProvisional\|pointsFieldsForPlayer\|raw || \"points\"" \
 test -f "$ROOT/lib/ladder-points.ts"
 test -f "$ROOT/lib/apply-ladder-points.ts"
 
-echo "==> Done. Next: off-box next build + sync .next artifact."
+echo "==> Done. Next: off-box next build + sync .next artifact, then v2 backfill."
 echo "BACKUP=$BACKUP"
-echo "NOTE=no on-box next build; no prod points backfill without 燕青 approval"
+echo "NOTE=no on-box next build"
 echo "NOTE=four-surface: web/APK/IPA WebView inherit; mp same H5"
-echo "NOTE=评分列三位小数 (toFixed(3) + local-ladder round3)"
+echo "NOTE=评分列三位小数; 积分列整数; 未赛=0 (v2 cumulative)"
+echo "NOTE=backfill: CONFIRM_BACKFILL=燕青 WRITE=1 bash $PATCH_DIR/scripts/run-backfill-v2-on-server.sh $ROOT"

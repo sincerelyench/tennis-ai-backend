@@ -1,26 +1,28 @@
 #!/usr/bin/env python3
 """
-ZQ-200: Add ladder points field + helpers on auth-store.ts.
+ZQ-200f: AuthUser.points + helpers (cumulative v2 — start at 0, integer totals).
 
-Idempotent surgical patch — does not replace the whole file.
+Idempotent surgical patch — upgrades v1 (1400 seed / 1dp) helpers when present.
 """
 from __future__ import annotations
 
 import pathlib
+import re
 import sys
 
 MARK = "ZQ-200 ladder-points"
+MARK_V2 = "ZQ-200f points-v2"
 
 POINTS_FIELD = """  /**
-   * ZQ-200 · ladder points (积分). Elo-like total; separate from UTR/level.
-   * Missing → treat as initialPointsFromSelfLevel(level) at read time.
-   * Written only after opponent confirms a score that feeds the UTR ladder.
+   * ZQ-200f · ladder points v2 (累计积分). Separate from UTR/level.
+   * Missing / never played → 0 (no Elo-style 1400 seed).
+   * Written after opponent confirms a score that feeds the UTR ladder.
    */
   points?: number;
 """
 
 HELPERS = f'''
-/** {MARK}: read stored points (null if never written). */
+/** {MARK} / {MARK_V2}: read stored points (null if never written). */
 export function peekUserPoints(phone: string | null | undefined): number | null {{
   if (!phone) return null;
   const user = getUser(phone);
@@ -34,53 +36,38 @@ export function getUserPoints(phone: string | null | undefined): number | null {
 }}
 
 /**
- * {MARK}: ensure points exist (init from self-level if missing), apply delta, persist.
- * Returns new total. Does not change level / UTR.
+ * {MARK_V2}: set absolute points (backfill / reset). Integer. Missing user → throw.
+ */
+export function setUserPoints(phone: string, points: number): number {{
+  const db = load();
+  const user = db.users[phone];
+  if (!user) {{
+    throw new Error("setUserPoints: user not found");
+  }}
+  const next = Math.round(points);
+  user.points = next;
+  db.users[phone] = user;
+  save(db);
+  return next;
+}}
+
+/**
+ * {MARK_V2}: ensure points exist (default 0), apply delta, persist as integer.
+ * Returns new total. Does not change level / UTR. Deltas may be 0; v2 gains ≥ 0.
  */
 export function applyUserPointsDelta(
   phone: string,
   delta: number,
-  selfLevel?: number | null,
+  _selfLevel?: number | null,
 ): number {{
   const db = load();
   const user = db.users[phone];
   if (!user) {{
     throw new Error("applyUserPointsDelta: user not found");
   }}
-  const level =
-    typeof selfLevel === "number" && Number.isFinite(selfLevel)
-      ? selfLevel
-      : typeof user.level === "number"
-        ? user.level
-        : 3;
-  // Inline init table (avoid importing ladder-points into every auth chunk).
-  const table: Array<[number, number]> = [
-    [2, 1000],
-    [2.5, 1200],
-    [3, 1400],
-    [3.5, 1650],
-    [4, 1950],
-    [4.5, 2300],
-    [5, 2700],
-  ];
-  function initialFromLevel(lv: number): number {{
-    if (lv <= table[0][0]) return table[0][1];
-    if (lv >= table[table.length - 1][0]) return table[table.length - 1][1];
-    for (let i = 0; i < table.length - 1; i++) {{
-      const [l0, p0] = table[i];
-      const [l1, p1] = table[i + 1];
-      if (lv >= l0 && lv <= l1) {{
-        if (l1 === l0) return p0;
-        return Math.round(p0 + ((lv - l0) / (l1 - l0)) * (p1 - p0));
-      }}
-    }}
-    return 1400;
-  }}
   const cur =
-    typeof user.points === "number" && Number.isFinite(user.points)
-      ? user.points
-      : initialFromLevel(level);
-  const next = Math.round((cur + delta) * 10) / 10;
+    typeof user.points === "number" && Number.isFinite(user.points) ? user.points : 0;
+  const next = Math.round(cur + delta);
   user.points = next;
   db.users[phone] = user;
   save(db);
@@ -90,7 +77,16 @@ export function applyUserPointsDelta(
 
 
 def inject_field(src: str) -> str:
-    if "ZQ-200 · ladder points" in src:
+    if "ZQ-200f · ladder points v2" in src or "ZQ-200 · ladder points" in src:
+        # Upgrade comment if still v1 wording
+        src = src.replace(
+            "ZQ-200 · ladder points (积分). Elo-like total; separate from UTR/level.\n"
+            "   * Missing → treat as initialPointsFromSelfLevel(level) at read time.\n"
+            "   * Written only after opponent confirms a score that feeds the UTR ladder.",
+            "ZQ-200f · ladder points v2 (累计积分). Separate from UTR/level.\n"
+            "   * Missing / never played → 0 (no Elo-like 1400 seed).\n"
+            "   * Written after opponent confirms a score that feeds the UTR ladder.",
+        )
         return src
     needle = (
         "  /** WeChat mini-program openid when account was created via wx.login. */\n"
@@ -109,8 +105,36 @@ def inject_field(src: str) -> str:
 
 
 def inject_helpers(src: str) -> str:
-    if "applyUserPointsDelta" in src and "peekUserPoints" in src:
+    # Upgrade / replace any prior ZQ-200 points helper block
+    if "applyUserPointsDelta" in src:
+        # Drop old block from peekUserPoints through applyUserPointsDelta closing brace
+        pat = re.compile(
+            r"\n/\*\* ZQ-200 ladder-points[\s\S]*?"
+            r"export function applyUserPointsDelta\([\s\S]*?\n\}\n",
+            re.M,
+        )
+        if pat.search(src):
+            src = pat.sub("\n" + HELPERS, src, count=1)
+            return src
+        if MARK_V2 in src and "setUserPoints" in src and "cur + delta" in src:
+            # Already v2-ish
+            if "initialFromLevel" in src or "return 1400" in src:
+                pass  # fall through to force replace via broader pattern
+            else:
+                return src
+        # Broader: replace from peekUserPoints export through applyUserPointsDelta
+        pat2 = re.compile(
+            r"\n/\*\*[^*]*peekUserPoints[\s\S]*?"
+            r"export function applyUserPointsDelta\([\s\S]*?\n\}\n",
+            re.M,
+        )
+        if pat2.search(src):
+            return pat2.sub("\n" + HELPERS, src, count=1)
+        if "setUserPoints" not in src:
+            # Insert setUserPoints before applyUserPointsDelta if somehow partial
+            pass
         return src
+
     insert_at = src.rfind("\nexport type DirectoryUser")
     if insert_at < 0:
         insert_at = src.rfind("\nexport function listDirectoryUsers")
@@ -126,6 +150,13 @@ def main() -> int:
     path = pathlib.Path(sys.argv[1])
     src = path.read_text(encoding="utf-8")
     out = inject_helpers(inject_field(src))
+    if "applyUserPointsDelta" not in out or "peekUserPoints" not in out:
+        raise SystemExit("inject-auth-points: helpers missing after patch")
+    if "initialFromLevel" in out or "return 1400" in out:
+        # Still v1 table inline — force another replace attempt
+        raise SystemExit("inject-auth-points: v1 1400 seed still present")
+    if "setUserPoints" not in out:
+        raise SystemExit("inject-auth-points: setUserPoints missing")
     if out != src:
         path.write_text(out, encoding="utf-8")
         print(f"patched {path}")
