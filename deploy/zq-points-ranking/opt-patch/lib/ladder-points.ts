@@ -18,14 +18,14 @@ export const POINTS_VERSION = 2;
 export const GAP_SCALE = 0.45;
 
 /** Win floor — even beating a much weaker player (accept challenge). */
-export const WIN_BASE = 12;
+export const WIN_BASE = 24;
 /** Win extra when opponent is stronger (max ≈ WIN_UPSET). */
-export const WIN_UPSET = 28;
+export const WIN_UPSET = 56;
 
 /** Loss raw scale when facing stronger opposition. */
-export const LOSS_BASE = 8;
+export const LOSS_BASE = 16;
 /** Loss extra per positive rating gap (opp − self). */
-export const LOSS_GAP = 6;
+export const LOSS_GAP = 12;
 
 /** Consecutive-loss dampener: 1 / (1 + λ n). */
 export const LOSS_STREAK_LAMBDA = 0.4;

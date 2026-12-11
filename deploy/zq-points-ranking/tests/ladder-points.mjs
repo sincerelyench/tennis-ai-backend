@@ -1,10 +1,10 @@
 /** JS twin of opt-patch/lib/ladder-points.ts for node:test (keep in sync). */
 export const POINTS_VERSION = 2;
 export const GAP_SCALE = 0.45;
-export const WIN_BASE = 12;
-export const WIN_UPSET = 28;
-export const LOSS_BASE = 8;
-export const LOSS_GAP = 6;
+export const WIN_BASE = 24;
+export const WIN_UPSET = 56;
+export const LOSS_BASE = 16;
+export const LOSS_GAP = 12;
 export const LOSS_STREAK_LAMBDA = 0.4;
 export const LOSS_STREAK_CAP = 8;
 
