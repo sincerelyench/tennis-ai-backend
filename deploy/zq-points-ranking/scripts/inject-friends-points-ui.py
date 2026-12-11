@@ -16,6 +16,7 @@ METRIC_STATE = f"""  // {MARK}
   const [ladderMetric, setLadderMetric] = useState<"rating" | "points">("rating");
 """
 
+# Legacy flat refreshLadder (unit-test scaffold).
 REFRESH_OLD = (
     "      const q = new URLSearchParams({ format, cityId: cityId || \"\" });\n"
     "      const res = await fetch(`/tennis/api/friends/ladder?${q}`, { credentials: \"include\" });\n"
@@ -29,6 +30,22 @@ REFRESH_NEW = (
     "        metric: ladderMetric,\n"
     "      });\n"
     "      const res = await fetch(`/tennis/api/friends/ladder?${q}`, { credentials: \"include\" });\n"
+)
+
+# Live / ZQ-164 nested load(cid) helper inside refreshLadder.
+REFRESH_LIVE_OLD = (
+    "        const q = new URLSearchParams({ format, cityId: cid || \"\" });\n"
+    "        const res = await fetch(`/tennis/api/friends/ladder?${q}`, { credentials: \"include\" });\n"
+)
+
+REFRESH_LIVE_NEW = (
+    f"        // {MARK}: include metric=rating|points\n"
+    "        const q = new URLSearchParams({\n"
+    "          format,\n"
+    "          cityId: cid || \"\",\n"
+    "          metric: ladderMetric,\n"
+    "        });\n"
+    "        const res = await fetch(`/tennis/api/friends/ladder?${q}`, { credentials: \"include\" });\n"
 )
 
 METRIC_TOGGLE = f'''
@@ -184,17 +201,23 @@ def inject_state(src: str) -> str:
 def inject_refresh(src: str) -> str:
     if "metric: ladderMetric" in src:
         return src
-    if REFRESH_OLD not in src:
-        # Try looser pattern
+    if REFRESH_LIVE_OLD in src:
+        return src.replace(REFRESH_LIVE_OLD, REFRESH_LIVE_NEW, 1)
+    if REFRESH_OLD in src:
+        return src.replace(REFRESH_OLD, REFRESH_NEW, 1)
+    # Try looser patterns (flat cityId, then nested cid)
+    for city_key, indent, replacement in (
+        ("cityId", "      ", REFRESH_NEW),
+        ("cid", "        ", REFRESH_LIVE_NEW),
+    ):
         pat = re.compile(
-            r"const q = new URLSearchParams\(\{ format, cityId: cityId \|\| \"\" \}\);\n"
-            r"\s*const res = await fetch\(`/tennis/api/friends/ladder\?\$\{q\}`, \{ credentials: \"include\" \}\);",
+            rf"const q = new URLSearchParams\(\{{ format, cityId: {city_key} \|\| \"\" \}}\);\n"
+            rf"\s*const res = await fetch\(`/tennis/api/friends/ladder\?\$\{{q}}`, \{{ credentials: \"include\" \}}\);",
         )
         m = pat.search(src)
-        if not m:
-            raise SystemExit("inject-friends-points-ui: refreshLadder fetch not found")
-        return src[: m.start()] + REFRESH_NEW + src[m.end() :]
-    return src.replace(REFRESH_OLD, REFRESH_NEW, 1)
+        if m:
+            return src[: m.start()] + replacement + src[m.end() :]
+    raise SystemExit("inject-friends-points-ui: refreshLadder fetch not found")
 
 
 def inject_effect_deps(src: str) -> str:
