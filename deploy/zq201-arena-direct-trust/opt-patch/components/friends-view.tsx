@@ -2005,9 +2005,6 @@ export function FriendsView({
       <section className="space-y-3" data-arena-host="true" aria-label={t("friends.arenaHostTitle")}>
         <div>
           <h2 className="text-sm font-semibold text-foreground">{t("friends.arenaHostTitle")}</h2>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground" data-arena-host-hint="true">
-            {t("friends.arenaHostHint")}
-          </p>
         </div>
         <div className="space-y-3 rounded-lg border border-border bg-card p-4">
           <div className="space-y-1">
@@ -2133,7 +2130,6 @@ export function FriendsView({
       <section className="space-y-3" data-arena-board="true" aria-label={t("friends.arenaBoardTitle")}>
         <div>
           <h2 className="text-sm font-semibold text-foreground">{t("friends.arenaBoardTitle")}</h2>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground">{t("friends.arenaBoardHint")}</p>
         </div>
 
         {arenaBoardEmpty ? (
@@ -2207,9 +2203,6 @@ export function FriendsView({
       <section className="space-y-3" data-matchmaking="true" aria-label={t("friends.matchTitle")}>
         <div>
           <h2 className="text-sm font-semibold text-foreground">{t("friends.matchTitle")}</h2>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground" data-match-flow-hint="true">
-            {t("friends.matchFlowHint")}
-          </p>
         </div>
 
         <div className="space-y-3 rounded-lg border border-border bg-card p-4">

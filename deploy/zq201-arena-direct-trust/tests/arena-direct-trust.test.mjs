@@ -66,7 +66,6 @@ test("i18n zh/en keys for arena + settings", () => {
     "allowDirectChallengeSuccess",
     "trustOpponentScore",
     "matchModeArena",
-    "matchFlowHint",
     "arenaHostTitle",
     "arenaBoardTitle",
     "arenaSectionLive",
@@ -76,7 +75,6 @@ test("i18n zh/en keys for arena + settings", () => {
     "信任对方录入的比分",
     "你的摆擂",
     "擂台列表",
-    "先匹配到人",
     "matchSuccessRecordArena",
     "与 {name} 约擂台成功",
   ]) {
@@ -98,7 +96,6 @@ test("arena route returns board buckets", () => {
 test("friends-view IA: match keeps results; arena has host+board", () => {
   const src = read("components/friends-view.tsx");
   assert.match(src, /ZQ-201-ia-tabs/);
-  assert.match(src, /data-match-flow-hint/);
   assert.match(src, /data-match-results-panel/);
   assert.match(src, /data-arena-host/);
   assert.match(src, /data-arena-board/);
@@ -107,6 +104,12 @@ test("friends-view IA: match keeps results; arena has host+board", () => {
   assert.match(src, /matchSuccessRecordArena/);
   assert.match(src, /row\.kind === "arena"/);
   assert.match(src, /data-match-success-kind=\{row\.kind \|\| "match"\}/);
+  // 燕青: 去掉介绍/说明展开文案，只留操作入口
+  assert.doesNotMatch(src, /data-match-flow-hint/);
+  assert.doesNotMatch(src, /data-arena-host-hint/);
+  assert.doesNotMatch(src, /friends\.arenaBoardHint/);
+  assert.doesNotMatch(src, /friends\.matchFlowHint/);
+  assert.doesNotMatch(src, /friends\.arenaHostHint/);
 });
 
 test("match-intros: locked arena counts as 约球成功", () => {

@@ -62,6 +62,8 @@ echo "==> Restructure IA: 匹配 keeps results; 擂台 = 摆擂 + public board"
 python3 "$PATCH_DIR/scripts/restructure-match-arena-ia.py" "$ROOT/components/friends-view.tsx"
 echo "==> Arena success title in 约球成功 list"
 python3 "$PATCH_DIR/scripts/patch-arena-success-title.py" "$ROOT"
+echo "==> Strip 约球 intro/explanatory copy"
+python3 "$PATCH_DIR/scripts/strip-yueqiu-intro-copy.py" "$ROOT"
 
 echo "==> MP patch note (WebView inherits H5; no native page change required)"
 mkdir -p /var/www/apk 2>/dev/null || true
@@ -77,8 +79,10 @@ grep -n "createArenaChallenge\|acceptArenaChallenge\|directByPreference\|kind ==
 grep -n "autoConfirmed\|isTrustOpponentScoreForPhone" "$ROOT/lib/match-scores.ts" | head -8
 grep -n "data-settings-allow-direct-challenge\|data-settings-trust-opponent-score" \
   "$ROOT/components/profile-view.tsx" | head -8
-grep -n "ZQ-201-arena\|ZQ-201-ia-tabs\|data-match-submode-tabs\|data-arena-host\|data-match-flow-hint\|data-match-results-panel" \
+grep -n "ZQ-201-arena\|ZQ-201-ia-tabs\|data-match-submode-tabs\|data-arena-host\|data-match-results-panel" \
   "$ROOT/components/friends-view.tsx" | head -20
+! grep -q 'data-match-flow-hint\|data-arena-host-hint\|friends.arenaBoardHint' \
+  "$ROOT/components/friends-view.tsx"
 test -f "$ROOT/app/api/friends/arena/route.ts"
 grep -n "listArenaBoard\|arenaBoardPhase" "$ROOT/lib/match-intros.ts" | head -8
 

@@ -157,9 +157,6 @@ def main() -> None:
       <section className="space-y-3" data-arena-host="true" aria-label={t("friends.arenaHostTitle")}>
         <div>
           <h2 className="text-sm font-semibold text-foreground">{t("friends.arenaHostTitle")}</h2>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground" data-arena-host-hint="true">
-            {t("friends.arenaHostHint")}
-          </p>
         </div>
         <div className="space-y-3 rounded-lg border border-border bg-card p-4">
           <div className="space-y-1">
@@ -285,7 +282,6 @@ def main() -> None:
       <section className="space-y-3" data-arena-board="true" aria-label={t("friends.arenaBoardTitle")}>
         <div>
           <h2 className="text-sm font-semibold text-foreground">{t("friends.arenaBoardTitle")}</h2>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground">{t("friends.arenaBoardHint")}</p>
         </div>
 
         {arenaBoardEmpty ? (
@@ -357,21 +353,27 @@ def main() -> None:
 '''
     text = text[: m.start()] + arena_block + text[m.end() :]
 
-    # 4) Match flow hint under match title
-    old_match_head = """      <section className="space-y-3" data-matchmaking="true" aria-label={t("friends.matchTitle")}>
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">{t("friends.matchTitle")}</h2>
-        </div>
-"""
-    new_match_head = """      <section className="space-y-3" data-matchmaking="true" aria-label={t("friends.matchTitle")}>
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">{t("friends.matchTitle")}</h2>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground" data-match-flow-hint="true">
-            {t("friends.matchFlowHint")}
-          </p>
-        </div>
-"""
-    text = replace_once(text, old_match_head, new_match_head, "match flow hint")
+    # 4) Strip intro/explanatory copy (燕青: UI 更简洁，只留操作入口)
+    text = re.sub(
+        r'\n\s*<p className="mt-1 text-xs leading-5 text-muted-foreground" data-match-flow-hint="true">\s*'
+        r'\{t\("friends\.matchFlowHint"\)\}\s*</p>',
+        "",
+        text,
+        count=1,
+    )
+    text = re.sub(
+        r'\n\s*<p className="mt-1 text-xs leading-5 text-muted-foreground" data-arena-host-hint="true">\s*'
+        r'\{t\("friends\.arenaHostHint"\)\}\s*</p>',
+        "",
+        text,
+        count=1,
+    )
+    text = re.sub(
+        r'\n\s*<p className="mt-1 text-xs leading-5 text-muted-foreground">\{t\("friends\.arenaBoardHint"\)\}</p>',
+        "",
+        text,
+        count=1,
+    )
 
     # 5) Wrap match results (success + inbox + sent) inside matchSubMode === "match"
     # After `{matchSubMode === "match" ? matchmakingBlock : arenaBlock}` insert conditional open,
