@@ -78,6 +78,14 @@ if ! grep -q 'const ratingLabel = row.rating.toFixed(3)' "$ROOT/components/frien
   echo "ERROR: 评分列须 toFixed(3)" >&2
   exit 1
 fi
+if ! grep -q 'String(Math.round(pointsValue))' "$ROOT/components/friends-view.tsx"; then
+  echo "ERROR: 积分列须 Math.round 整数显示" >&2
+  exit 1
+fi
+if grep -q 'pointsValue.toFixed(1)' "$ROOT/components/friends-view.tsx"; then
+  echo "ERROR: 积分列仍有 toFixed(1)" >&2
+  exit 1
+fi
 if ! grep -Fq 'rating: round3(ratings[p.id])' "$ROOT/lib/local-ladder.ts"; then
   echo "ERROR: local-ladder published rating must use round3" >&2
   exit 1

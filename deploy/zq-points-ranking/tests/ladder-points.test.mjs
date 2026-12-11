@@ -275,15 +275,19 @@ function LadderRowView({
     assert.match(out, /data-ladder-name-actions/);
     assert.match(out, /const ratingLabel = row\.rating\.toFixed\(3\)/);
     assert.doesNotMatch(out, /const ratingLabel = row\.rating\.toFixed\(1\)/);
+    assert.match(out, /String\(Math\.round\(pointsValue\)\)/);
+    assert.doesNotMatch(out, /pointsValue\.toFixed\(1\)/);
     assert.doesNotMatch(out, /data-ladder-metric-toggle/);
     assert.doesNotMatch(out, /w-\[4\.5rem\] shrink-0" aria-hidden/);
     assert.match(out, /metric: ladderSort/);
-    // Idempotent re-run keeps 3dp
+    // Idempotent re-run keeps 3dp rating + integer points
     const r2 = spawnSync("python3", [join(KIT, "scripts/inject-friends-points-ui.py"), file], {
       encoding: "utf8",
     });
     assert.equal(r2.status, 0, r2.stderr || r2.stdout);
-    assert.match(readFileSync(file, "utf8"), /const ratingLabel = row\.rating\.toFixed\(3\)/);
+    const out2 = readFileSync(file, "utf8");
+    assert.match(out2, /const ratingLabel = row\.rating\.toFixed\(3\)/);
+    assert.match(out2, /String\(Math\.round\(pointsValue\)\)/);
     rmSync(dir, { recursive: true, force: true });
   });
 
