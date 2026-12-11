@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# ZQ-200 · 排行榜积分维度 MVP
+# Copies source + surgical injects. Do NOT run next build on the prod box —
+# off-box build then sync .next (see workflows/prod-offbox-next-build.md).
+#
+# Does NOT backfill historical match points into prod. See
+# scripts/backfill-points-dry-run.mjs (ask 燕青 before any write).
+set -euo pipefail
+
+ROOT="${1:-${ROOT:-/opt/tennis-ai}}"
+PATCH_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+BACKUP="$ROOT/.zq-points-ranking-backup-$STAMP"
+
+if [[ -f "$(cd "$(dirname "$0")/../../scripts" && pwd)/forbid-onbox-build.sh" ]]; then
+  # shellcheck disable=SC1091
+  source "$(cd "$(dirname "$0")/../../scripts" && pwd)/forbid-onbox-build.sh" || true
+fi
+
+echo "==> Backup source -> $BACKUP"
+mkdir -p "$BACKUP/lib" "$BACKUP/components" "$BACKUP/app/api/friends/ladder" "$BACKUP/lib/i18n"
+
+copy_bak() {
+  local rel="$1"
+  if [[ -e "$ROOT/$rel" ]]; then
+    mkdir -p "$BACKUP/$(dirname "$rel")"
+    cp -a "$ROOT/$rel" "$BACKUP/$rel"
+  fi
+}
+
+copy_bak lib/ladder-points.ts
+copy_bak lib/apply-ladder-points.ts
+copy_bak lib/auth-store.ts
+copy_bak lib/match-scores.ts
+copy_bak lib/i18n/messages.ts
+copy_bak components/friends-view.tsx
+copy_bak app/api/friends/ladder/route.ts
+
+echo "==> Install new opt-patch modules + ladder route"
+mkdir -p "$ROOT/lib" "$ROOT/app/api/friends/ladder"
+cp -a "$PATCH_DIR/opt-patch/lib/ladder-points.ts" "$ROOT/lib/ladder-points.ts"
+cp -a "$PATCH_DIR/opt-patch/lib/apply-ladder-points.ts" "$ROOT/lib/apply-ladder-points.ts"
+cp -a "$PATCH_DIR/opt-patch/app/api/friends/ladder/route.ts" "$ROOT/app/api/friends/ladder/route.ts"
+
+echo "==> Surgical injects (auth / confirm / friends UI / i18n)"
+python3 "$PATCH_DIR/scripts/inject-auth-points.py" "$ROOT/lib/auth-store.ts"
+python3 "$PATCH_DIR/scripts/inject-confirm-points.py" "$ROOT/lib/match-scores.ts"
+python3 "$PATCH_DIR/scripts/inject-friends-points-ui.py" "$ROOT/components/friends-view.tsx"
+python3 "$PATCH_DIR/scripts/inject-messages-points.py" "$ROOT/lib/i18n/messages.ts"
+
+echo "==> MP note (H5 WebView inherits; native shell unchanged)"
+mkdir -p /var/www/apk 2>/dev/null || true
+if [[ -f "$PATCH_DIR/mp-patch/ZQ-POINTS-RANKING-NOTE.txt" ]]; then
+  cp -a "$PATCH_DIR/mp-patch/ZQ-POINTS-RANKING-NOTE.txt" /var/www/apk/ZQ-POINTS-RANKING-NOTE.txt 2>/dev/null || true
+fi
+
+echo "==> Sanity"
+grep -n "ladder points\|applyUserPointsDelta\|peekUserPoints" "$ROOT/lib/auth-store.ts" | head -12
+grep -n "ZQ-200\|applyLadderPointsAfterConfirm" "$ROOT/lib/match-scores.ts" | head -12
+grep -n "ladderMetric\|metricPoints\|pointsProvisional\|data-ladder-metric" \
+  "$ROOT/components/friends-view.tsx" | head -20
+grep -n "metricPoints\|pointsProvisional\|ZQ-200" "$ROOT/lib/i18n/messages.ts" | head -16
+grep -n "metric\|pointsProvisional\|pointsFieldsForPlayer" \
+  "$ROOT/app/api/friends/ladder/route.ts" | head -16
+test -f "$ROOT/lib/ladder-points.ts"
+test -f "$ROOT/lib/apply-ladder-points.ts"
+
+echo "==> Done. Next: off-box next build + sync .next artifact."
+echo "BACKUP=$BACKUP"
+echo "NOTE=no on-box next build; no prod points backfill without 燕青 approval"
+echo "NOTE=four-surface: web/APK/IPA WebView inherit; mp same H5"
