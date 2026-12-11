@@ -12,7 +12,7 @@ import sys
 MARK = "ZQ-200 ladder-points"
 
 # Dynamic import avoids circular init with apply-ladder-points → match-scores.
-CALL = f"""  // {MARK}: Elo-like 积分 — same confirm path as UTR; skip if ids unresolved
+CALL = f"""  // {MARK}: cumulative 积分 v2 — same confirm path as UTR; skip if ids unresolved
   void import("@/lib/apply-ladder-points")
     .then((m) => m.applyLadderPointsAfterConfirm(score))
     .catch((err) => console.error("{MARK} apply failed", err));

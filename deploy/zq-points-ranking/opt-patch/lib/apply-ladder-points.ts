@@ -1,24 +1,22 @@
 /**
- * ZQ-200 · Apply Elo-like ladder points after a score is confirmed.
+ * ZQ-200f · Apply cumulative ladder points v2 after a score is confirmed.
  *
  * Same gate as UTR: only confirmed scores that enter listConfirmedLadderMatches
- * (both player ids resolved). Hide-from-public alone does NOT skip points
- * (UTR still counts those). Pending / rejected never apply.
+ * (both player ids resolved). Hide-from-public alone does NOT skip points.
+ * Pending / rejected never apply.
  *
  * R = pre-confirm published UTR-style rating (rateLadder without this match),
- * falling back to utrSeedFromSelfLevel. Points stored on AuthUser.points via
- * auth-store helpers (injected). Does not mutate UTR / level.
- *
- * Historical backfill of past confirmed matches is a separate script and must
- * NOT run against yqchen.blog prod without 燕青 approval.
+ * falling back to utrSeedFromSelfLevel. Gains are always ≥ 0 (cumulative).
+ * Unplayed players read as 0 points.
  */
 
 import {
   actualForSideA,
   initialPointsFromSelfLevel,
   isPointsProvisional,
-  pointsDelta,
+  matchGain,
   provisionalMatchThreshold,
+  resultFromActual,
   roundPoints,
   type MatchActual,
 } from "@/lib/ladder-points";
@@ -35,6 +33,7 @@ import {
   getUserPoints,
   listDirectoryUsers,
   peekUserPoints,
+  setUserPoints,
 } from "@/lib/auth-store";
 import { listConfirmedLadderMatches, type MatchScore } from "@/lib/match-scores";
 
@@ -79,7 +78,6 @@ function preMatchRatings(
   const ratingFmt = ratingFormatOf(format);
   const players = directoryPlayers();
   const matches = listConfirmedLadderMatches(ratingFmt).filter((m) => m.id !== excludeMatchId);
-  // City null → full directory replay for ratings used as R.
   const rows = rateLadder(ratingFmt, new Date(), players, matches, null);
   const out: Record<string, number> = {};
   for (const r of rows) out[r.id] = r.rating;
@@ -87,6 +85,58 @@ function preMatchRatings(
     if (out[p.id] == null) out[p.id] = utrSeedFromSelfLevel(p.ntrp);
   }
   return out;
+}
+
+function matchTime(m: {
+  confirmedAt?: string;
+  createdAt?: string;
+  date?: string;
+}): string {
+  // LadderMatch from listConfirmedLadderMatches only carries `date` (YYYY-MM-DD).
+  return String(m.confirmedAt || m.createdAt || m.date || "");
+}
+
+function playerMatchesBefore(
+  phone: string,
+  format: LadderFormat,
+  beforeId: string,
+  beforeTime: string,
+): Array<{ win: boolean }> {
+  const ratingFmt = ratingFormatOf(format);
+  const rows = listConfirmedLadderMatches(ratingFmt)
+    .filter((m) => m.winners.includes(phone) || m.losers.includes(phone))
+    .filter((m) => m.id !== beforeId)
+    .filter((m) => {
+      const t = matchTime(m);
+      if (!beforeTime) return true;
+      if (!t) return m.id < beforeId;
+      return t < beforeTime || (t === beforeTime && m.id < beforeId);
+    })
+    .sort((a, b) => {
+      const c = matchTime(a).localeCompare(matchTime(b));
+      return c !== 0 ? c : String(a.id).localeCompare(String(b.id));
+    });
+
+  return rows.map((m) => ({ win: m.winners.includes(phone) }));
+}
+
+function careerAndStreak(history: Array<{ win: boolean }>): {
+  careerWins: number;
+  careerLosses: number;
+  recentLossStreak: number;
+} {
+  let careerWins = 0;
+  let careerLosses = 0;
+  for (const h of history) {
+    if (h.win) careerWins += 1;
+    else careerLosses += 1;
+  }
+  let recentLossStreak = 0;
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (history[i].win) break;
+    recentLossStreak += 1;
+  }
+  return { careerWins, careerLosses, recentLossStreak };
 }
 
 function countConfirmedFor(phone: string, format: LadderFormat): number {
@@ -99,8 +149,7 @@ function countConfirmedFor(phone: string, format: LadderFormat): number {
 }
 
 /**
- * After confirmScore persisted the row: update both players' points.
- * Idempotent if score already carries pointsApplied (caller may set it).
+ * After confirmScore persisted the row: add non-negative v2 gains for both sides.
  */
 export function applyLadderPointsAfterConfirm(score: MatchScore): PointsApplyResult {
   const aId = score.playerAId;
@@ -108,7 +157,8 @@ export function applyLadderPointsAfterConfirm(score: MatchScore): PointsApplyRes
   if (!aId || !bId) {
     return { applied: false, reason: "missing_player_ids" };
   }
-  const ratings = preMatchRatings(score.format || "singles", score.id);
+  const format = (score.format || "singles") as LadderFormat;
+  const ratings = preMatchRatings(format, score.id);
   const levelA = selfLevelOf(aId);
   const levelB = selfLevelOf(bId);
   const ratingA = ratings[aId] ?? utrSeedFromSelfLevel(levelA);
@@ -116,9 +166,18 @@ export function applyLadderPointsAfterConfirm(score: MatchScore): PointsApplyRes
 
   const actualA: MatchActual = actualForSideA(score.winner);
   const actualB: MatchActual = (1 - actualA) as MatchActual;
-  // Draw: both 0.5 — actualForSideA already returns 0.5 when winner missing.
-  const deltaA = roundPoints(pointsDelta(ratingA, ratingB, actualA));
-  const deltaB = roundPoints(pointsDelta(ratingB, ratingA, actualB));
+  const beforeTime = matchTime(score);
+  const histA = playerMatchesBefore(aId, format, score.id, beforeTime);
+  const histB = playerMatchesBefore(bId, format, score.id, beforeTime);
+  const optsA = careerAndStreak(histA);
+  const optsB = careerAndStreak(histB);
+
+  const deltaA = roundPoints(
+    matchGain(ratingA, ratingB, resultFromActual(actualA), optsA),
+  );
+  const deltaB = roundPoints(
+    matchGain(ratingB, ratingA, resultFromActual(actualB), optsB),
+  );
 
   const pointsA = applyUserPointsDelta(aId, deltaA, levelA);
   const pointsB = applyUserPointsDelta(bId, deltaB, levelB);
@@ -143,7 +202,7 @@ export type PointsLadderFields = {
   pointsThreshold: number;
 };
 
-/** Resolve display points for a directory player (no write). */
+/** Resolve display points for a directory player (no write). Missing → 0. */
 export function pointsFieldsForPlayer(
   phone: string,
   selfLevel: number,
@@ -151,9 +210,7 @@ export function pointsFieldsForPlayer(
 ): PointsLadderFields {
   const stored = peekUserPoints(phone);
   const points =
-    typeof stored === "number" && Number.isFinite(stored)
-      ? roundPoints(stored)
-      : initialPointsFromSelfLevel(selfLevel);
+    typeof stored === "number" && Number.isFinite(stored) ? roundPoints(stored) : 0;
   const pointsMatchCount = countConfirmedFor(phone, format);
   const pointsThreshold = provisionalMatchThreshold(selfLevel);
   return {
@@ -164,5 +221,90 @@ export function pointsFieldsForPlayer(
   };
 }
 
-/** Re-export helpers useful to routes / tests. */
+export type RecomputePointsResult = {
+  usersReset: number;
+  matches: number;
+  applied: number;
+  sample: Array<{ id: string; name: string; before: number | null; after: number | null }>;
+};
+
+/**
+ * Full historical recompute: set every directory player to 0, then replay
+ * confirmed ladder matches in chronological order (singles pairing:
+ * winners[0] vs losers[0] when MatchScore ids are absent).
+ */
+export function recomputeAllUserPointsV2(opts: {
+  write?: boolean;
+  sampleNameHints?: string[];
+}): RecomputePointsResult {
+  const write = opts.write === true;
+  const hints = opts.sampleNameHints || ["陈燕青", "燕青", "陈发财", "Ivy"];
+  const users = listDirectoryUsers({ role: "player", cityId: null, excludePhone: null });
+  const before: Record<string, number | null> = {};
+  for (const u of users) before[u.id] = peekUserPoints(u.id);
+
+  if (write) {
+    for (const u of users) setUserPoints(u.id, 0);
+  }
+
+  const formats: LadderFormat[] = ["singles", "womens_singles", "doubles"];
+  const seen = new Set<string>();
+  const all: Array<MatchScore & { winners?: string[]; losers?: string[] }> = [];
+  for (const fmt of formats) {
+    for (const m of listConfirmedLadderMatches(fmt) as Array<
+      MatchScore & { winners?: string[]; losers?: string[]; date?: string }
+    >) {
+      if (seen.has(m.id)) continue;
+      seen.add(m.id);
+      all.push(m);
+    }
+  }
+  all.sort((a, b) => {
+    const ta = String(a.confirmedAt || (a as { createdAt?: string }).createdAt || (a as { date?: string }).date || "");
+    const tb = String(b.confirmedAt || (b as { createdAt?: string }).createdAt || (b as { date?: string }).date || "");
+    return ta.localeCompare(tb) || String(a.id).localeCompare(String(b.id));
+  });
+
+  let applied = 0;
+  if (write) {
+    for (const m of all) {
+      let score: MatchScore = m;
+      if (!m.playerAId || !m.playerBId) {
+        const w = m.winners || [];
+        const l = m.losers || [];
+        if (!w[0] || !l[0]) continue;
+        score = {
+          ...m,
+          playerAId: w[0],
+          playerBId: l[0],
+          winner: "A",
+          format: (m.format || "singles") as LadderFormat,
+          status: "confirmed",
+        } as MatchScore;
+      }
+      const r = applyLadderPointsAfterConfirm(score);
+      if (r.applied) applied += 1;
+    }
+  }
+
+  const sample: RecomputePointsResult["sample"] = [];
+  for (const u of users) {
+    const name = String(u.displayName || "");
+    if (!hints.some((h) => name.includes(h))) continue;
+    sample.push({
+      id: u.id,
+      name,
+      before: before[u.id],
+      after: write ? peekUserPoints(u.id) : before[u.id],
+    });
+  }
+
+  return {
+    usersReset: write ? users.length : 0,
+    matches: all.length,
+    applied,
+    sample,
+  };
+}
+
 export { getUserPoints, initialPointsFromSelfLevel, isPointsProvisional };

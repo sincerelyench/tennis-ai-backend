@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """
-ZQ-200: i18n keys for 积分 / Points metric (en + zh, no mixed copy).
+ZQ-200f: i18n keys for 积分 / Points (en + zh). Updates help body to v2 cumulative rules.
 """
 from __future__ import annotations
 
 import pathlib
+import re
 import sys
 
 MARK = "ZQ-200 ladder-points"
+
+EN_HELP = '`Points are separate from the UTR-style rating (cumulative v2).\n\nLadder columns: Rank, Name, Points, Rating. Record text sits under the name. Tap Points/Rating headers to sort (default: Points descending).\n\nNever played → 0 points (no starting seed). After the opponent confirms a ladder score, both sides gain non-negative points based on result and rating gap: beat stronger opponents for large gains; lose to stronger still gains some; accepting weaker challengers still earns a win floor; farming losses slows gains.\nPoints display as integers. Rows below the match-count threshold show Provisional.`'
+
+ZH_HELP = '`积分与等级分（UTR 风格评分）分开累计（v2 累计型）。\n\n排行榜四列：排名、名字、积分、评分。战绩文案在名字下方。点「积分」「评分」列头排序（默认按积分降序）。\n\n没打过比赛积分为 0（无起分）。对方确认且计入排行的比分后，双方按强弱与胜负获得非负积分：战胜强手涨得多；输给强手也有一定分；接低手挑战获胜仍有底分；狂输则涨得慢。\n积分展示为整数。场次未达门槛的行标注「暂定」。`'
 
 EN_KEYS = f"""      // {MARK}
       metricAria: "Sort ladder by column",
@@ -18,7 +23,7 @@ EN_KEYS = f"""      // {MARK}
       pointsProvisional: "Provisional",
       pointsHelpTitle: "Ladder points",
       pointsHelpBody:
-        "Points are separate from the UTR-style rating.\\n\\nLadder columns: Rank, Name, Points, Rating. Record text sits under the name. Tap Points/Rating headers to sort (default: Points descending).\\n\\nAfter the opponent confirms a score that counts for the ladder, both sides gain or lose points:\\nE = 1 / (1 + 10^((R_opp − R_self) / 0.8))\\nΔ = 32 × (actual − E)\\nactual = 1 win / 0.5 draw / 0 loss.\\nR is the current ladder rating (or self-level seed).\\nStarting points come from self-level (2.0→1000 … 5.0→2700; default 1400).\\nRows below the match-count threshold show Provisional.",
+        {EN_HELP},
 """
 
 ZH_KEYS = f"""      // {MARK}
@@ -30,31 +35,57 @@ ZH_KEYS = f"""      // {MARK}
       pointsProvisional: "暂定",
       pointsHelpTitle: "排行榜积分",
       pointsHelpBody:
-        "积分与等级分（UTR 风格评分）分开累计。\\n\\n排行榜四列：排名、名字、积分、评分。战绩文案在名字下方。点「积分」「评分」列头排序（默认按积分降序）。\\n\\n对方确认且计入排行的比分后，双方按下列公式增减积分：\\nE = 1 / (1 + 10^((对方等级分 − 己方等级分) / 0.8))\\nΔ = 32 × (实际得分 − E)\\n实际得分：胜 1 / 平 0.5 / 负 0。\\n等级分取当前排行评分；若无则用自评。\\n初始积分按自评（2.0→1000 … 5.0→2700；缺省 1400）。\\n场次未达门槛的行标注「暂定」。",
+        {ZH_HELP},
 """
 
 COL_KEYS_EN = '      colRank: "Rank",\n      colName: "Name",\n'
 COL_KEYS_ZH = '      colRank: "排名",\n      colName: "名字",\n'
 
 
+def upgrade_help(src: str) -> str:
+    """Replace Elo MVP help bodies with v2 copy when present."""
+    src = re.sub(
+        r'(pointsHelpBody:\s*\n\s*)"[^"]*Starting points come from self-level[^"]*"',
+        r"\1" + EN_HELP,
+        src,
+        count=1,
+    )
+    src = re.sub(
+        r'(pointsHelpBody:\s*\n\s*)"[^"]*初始积分按自评[^"]*"',
+        r"\1" + ZH_HELP,
+        src,
+        count=1,
+    )
+    # Also catch if already on one line
+    src = re.sub(
+        r'pointsHelpBody:\s*"[^"]*Starting points come from self-level[^"]*"',
+        "pointsHelpBody:\n        " + EN_HELP,
+        src,
+        count=1,
+    )
+    src = re.sub(
+        r'pointsHelpBody:\s*"[^"]*初始积分按自评[^"]*"',
+        "pointsHelpBody:\n        " + ZH_HELP,
+        src,
+        count=1,
+    )
+    return src
+
+
 def inject_locale(src: str, singles_line: str, block: str) -> str:
     idx = src.find(singles_line)
     if idx < 0:
         raise SystemExit(f"inject-messages-points: missing anchor {singles_line!r}")
-    window = src[idx : idx + 600]
+    window = src[idx : idx + 800]
     if "metricPoints:" in window and "pointsProvisional:" in window:
-        # Upgrade: ensure colRank/colName exist near metricPoints
         if "colRank:" in window and "colName:" in window:
             return src
-        # Insert after metricPoints line
         mp = "metricPoints:"
         mpos = src.find(mp, idx)
         if mpos < 0:
             return src
         line_end = src.find("\n", mpos)
-        extra = COL_KEYS_EN if "Points" in src[mpos : mpos + 40] else COL_KEYS_ZH
-        # Detect locale by nearby metricPoints value
-        line = src[mpos : line_end]
+        line = src[mpos:line_end]
         extra = COL_KEYS_EN if '"Points"' in line else COL_KEYS_ZH
         return src[: line_end + 1] + extra + src[line_end + 1 :]
     return src[:idx] + singles_line + "\n" + block + src[idx + len(singles_line) :]
@@ -68,6 +99,7 @@ def main() -> int:
     src = path.read_text(encoding="utf-8")
     out = inject_locale(src, '      singles: "Singles",\n', EN_KEYS)
     out = inject_locale(out, '      singles: "单打",\n', ZH_KEYS)
+    out = upgrade_help(out)
     if out != src:
         path.write_text(out, encoding="utf-8")
         print(f"patched {path}")
