@@ -32,6 +32,7 @@ copy_bak lib/ladder-points.ts
 copy_bak lib/apply-ladder-points.ts
 copy_bak lib/auth-store.ts
 copy_bak lib/match-scores.ts
+copy_bak lib/local-ladder.ts
 copy_bak lib/i18n/messages.ts
 copy_bak components/friends-view.tsx
 copy_bak app/api/friends/ladder/route.ts
@@ -42,10 +43,11 @@ cp -a "$PATCH_DIR/opt-patch/lib/ladder-points.ts" "$ROOT/lib/ladder-points.ts"
 cp -a "$PATCH_DIR/opt-patch/lib/apply-ladder-points.ts" "$ROOT/lib/apply-ladder-points.ts"
 cp -a "$PATCH_DIR/opt-patch/app/api/friends/ladder/route.ts" "$ROOT/app/api/friends/ladder/route.ts"
 
-echo "==> Surgical injects (auth / confirm / friends UI / i18n)"
+echo "==> Surgical injects (auth / confirm / friends UI / local-ladder 3dp / i18n)"
 python3 "$PATCH_DIR/scripts/inject-auth-points.py" "$ROOT/lib/auth-store.ts"
 python3 "$PATCH_DIR/scripts/inject-confirm-points.py" "$ROOT/lib/match-scores.ts"
 python3 "$PATCH_DIR/scripts/inject-friends-points-ui.py" "$ROOT/components/friends-view.tsx"
+python3 "$PATCH_DIR/scripts/inject-local-ladder-rating3.py" "$ROOT/lib/local-ladder.ts"
 python3 "$PATCH_DIR/scripts/inject-messages-points.py" "$ROOT/lib/i18n/messages.ts"
 
 echo "==> MP note (H5 WebView inherits; native shell unchanged)"
@@ -57,8 +59,8 @@ fi
 echo "==> Sanity"
 grep -n "ladder points\|applyUserPointsDelta\|peekUserPoints" "$ROOT/lib/auth-store.ts" | head -12
 grep -n "ZQ-200\|applyLadderPointsAfterConfirm" "$ROOT/lib/match-scores.ts" | head -12
-grep -n "ladderSort\|four-cols\|name-actions\|points-col\|metricPoints\|pointsProvisional" \
-  "$ROOT/components/friends-view.tsx" | head -28
+grep -n "ladderSort\|four-cols\|name-actions\|points-col\|metricPoints\|pointsProvisional\|toFixed(3)" \
+  "$ROOT/components/friends-view.tsx" | head -32
 # Must NOT keep the old metric Tab toggle
 if grep -q 'data-ladder-metric-toggle="true"' "$ROOT/components/friends-view.tsx"; then
   echo "ERROR: metric Tab toggle still present" >&2
@@ -72,6 +74,15 @@ if ! grep -q 'data-ladder-name-actions="true"' "$ROOT/components/friends-view.ts
   echo "ERROR: challenge must sit under name (name-actions)" >&2
   exit 1
 fi
+if ! grep -q 'const ratingLabel = row.rating.toFixed(3)' "$ROOT/components/friends-view.tsx"; then
+  echo "ERROR: 评分列须 toFixed(3)" >&2
+  exit 1
+fi
+if ! grep -Fq 'rating: round3(ratings[p.id])' "$ROOT/lib/local-ladder.ts"; then
+  echo "ERROR: local-ladder published rating must use round3" >&2
+  exit 1
+fi
+grep -n "round3\|ZQ-200d\|rating: round" "$ROOT/lib/local-ladder.ts" | head -12
 grep -n "metricPoints\|pointsProvisional\|ZQ-200" "$ROOT/lib/i18n/messages.ts" | head -16
 grep -n "metric\|pointsProvisional\|pointsFieldsForPlayer\|raw || \"points\"" \
   "$ROOT/app/api/friends/ladder/route.ts" | head -16
@@ -82,3 +93,4 @@ echo "==> Done. Next: off-box next build + sync .next artifact."
 echo "BACKUP=$BACKUP"
 echo "NOTE=no on-box next build; no prod points backfill without 燕青 approval"
 echo "NOTE=four-surface: web/APK/IPA WebView inherit; mp same H5"
+echo "NOTE=评分列三位小数 (toFixed(3) + local-ladder round3)"
