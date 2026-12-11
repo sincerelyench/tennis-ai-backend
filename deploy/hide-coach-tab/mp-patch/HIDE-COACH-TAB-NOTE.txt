@@ -1,0 +1,12 @@
+ZQ-202 · 涨球乐全端暂时隐藏底栏「教练」Tab
+
+四端：
+- 网页：SHOW_COACH_TAB=false → 底栏 约球 · 排行榜 · 我的（无教练）
+- 安卓 APK / iOS IPA：壳层 WebView 同源加载 /tennis，清缓存即可，无需重签
+- 微信小程序：app.json 无原生 tabBar；底栏来自 web-view 内 H5。
+  本任务无独立原生 tab 改动；清 web-view 缓存后与网页一致。
+
+游客也不再露出教练；仍可看「排行榜」。
+直接进 /tennis/coach → 重定向到排行榜 /ladder（勿白屏）。
+再打开：SHOW_COACH_TAB=true + 异机构建 sync。
+独立「分析」底栏仍由 SHOW_ANALYSIS_TAB 隐藏。
