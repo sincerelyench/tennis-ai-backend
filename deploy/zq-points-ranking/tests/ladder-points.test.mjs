@@ -129,6 +129,8 @@ describe("inject scripts smoke", () => {
     const out = readFileSync(file, "utf8");
     assert.match(out, /metricPoints: "Points"/);
     assert.match(out, /metricPoints: "积分"/);
+    assert.match(out, /colRank: "排名"/);
+    assert.match(out, /colName: "名字"/);
     assert.match(out, /pointsProvisional: "暂定"/);
     rmSync(dir, { recursive: true, force: true });
   });
@@ -266,10 +268,13 @@ function LadderRowView({
     assert.equal(r.status, 0, r.stderr || r.stdout);
     const out = readFileSync(file, "utf8");
     assert.match(out, /ladderSort/);
+    assert.match(out, /data-ladder-four-cols/);
     assert.match(out, /data-ladder-column-headers/);
     assert.match(out, /data-ladder-points-col/);
     assert.match(out, /data-ladder-rating-col/);
+    assert.match(out, /data-ladder-name-actions/);
     assert.doesNotMatch(out, /data-ladder-metric-toggle/);
+    assert.doesNotMatch(out, /w-\[4\.5rem\] shrink-0" aria-hidden/);
     assert.match(out, /metric: ladderSort/);
     rmSync(dir, { recursive: true, force: true });
   });
