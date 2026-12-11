@@ -537,6 +537,75 @@ export function listOpenArenaChallenges(opts: {
   return out;
 }
 
+/** ZQ-201 IA: public board phases for 擂台列表. */
+export type ArenaBoardPhase = "upcoming" | "open" | "live" | "ended";
+
+export function arenaBoardPhase(intro: MatchIntro, nowMs = Date.now()): ArenaBoardPhase | null {
+  if (intro.kind !== "arena") return null;
+  if (isOpenArenaIntro(intro)) {
+    const starts = Date.parse(String(intro.startsAt || intro.createdAt || ""));
+    if (Number.isFinite(starts) && starts > nowMs) return "upcoming";
+    return "open";
+  }
+  if (intro.status === "cancelled") return "ended";
+  if (isSuccessfulIntro(intro)) {
+    const scored = findEnteredScoreBetween(intro.fromName, intro.toName || "");
+    if (scored && scored.status === "confirmed") return "ended";
+    // 已应战、尚未确认完赛 → 进行中
+    return "live";
+  }
+  return "ended";
+}
+
+/**
+ * 全员可见擂台看板（同城）：未来 / 开放应战 / 进行中 / 已结束（含结果）.
+ * mine = 当前用户发起的擂台（摆擂区用）.
+ */
+export function listArenaBoard(opts: {
+  cityId?: string;
+  viewer?: { phone: string; displayName: string };
+}): {
+  mine: MatchIntro[];
+  upcoming: MatchIntro[];
+  open: MatchIntro[];
+  live: MatchIntro[];
+  ended: MatchIntro[];
+} {
+  expireOpenArenas();
+  const cityId = String(opts.cityId || "").trim();
+  const nowMs = Date.now();
+  const db = load();
+  const mine: MatchIntro[] = [];
+  const upcoming: MatchIntro[] = [];
+  const open: MatchIntro[] = [];
+  const live: MatchIntro[] = [];
+  const ended: MatchIntro[] = [];
+
+  for (const intro of db.intros) {
+    if (intro.kind !== "arena") continue;
+    if (cityId && String(intro.cityId || "").trim() !== cityId) continue;
+    if (opts.viewer && iAmFromSession(opts.viewer, intro)) mine.push(intro);
+    const phase = arenaBoardPhase(intro, nowMs);
+    if (phase === "upcoming") upcoming.push(intro);
+    else if (phase === "open") open.push(intro);
+    else if (phase === "live") live.push(intro);
+    else if (phase === "ended") ended.push(intro);
+  }
+
+  const byStartAsc = (a: MatchIntro, b: MatchIntro) => {
+    const ta = Date.parse(a.startsAt || a.createdAt) || 0;
+    const tb = Date.parse(b.startsAt || b.createdAt) || 0;
+    return ta - tb;
+  };
+  const byStartDesc = (a: MatchIntro, b: MatchIntro) => -byStartAsc(a, b);
+  upcoming.sort(byStartAsc);
+  open.sort(byStartAsc);
+  live.sort(byStartDesc);
+  ended.sort(byStartDesc);
+  mine.sort(byStartDesc);
+  return { mine, upcoming, open, live, ended };
+}
+
 /** First eligible challenger locks the arena → 约球成功. */
 export function acceptArenaChallenge(
   id: string,

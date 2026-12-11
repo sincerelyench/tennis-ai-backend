@@ -58,6 +58,8 @@ cp -a "$PATCH_DIR/opt-patch/app/api/friends/arena/route.ts" "$ROOT/app/api/frien
 
 echo "==> Surgical inject friends-view (擂台 tab; keep other live edits)"
 python3 "$PATCH_DIR/scripts/inject-friends-arena.py" "$ROOT/components/friends-view.tsx"
+echo "==> Restructure IA: 匹配 keeps results; 擂台 = 摆擂 + public board"
+python3 "$PATCH_DIR/scripts/restructure-match-arena-ia.py" "$ROOT/components/friends-view.tsx"
 
 echo "==> MP patch note (WebView inherits H5; no native page change required)"
 mkdir -p /var/www/apk 2>/dev/null || true
@@ -73,9 +75,10 @@ grep -n "createArenaChallenge\|acceptArenaChallenge\|directByPreference\|kind ==
 grep -n "autoConfirmed\|isTrustOpponentScoreForPhone" "$ROOT/lib/match-scores.ts" | head -8
 grep -n "data-settings-allow-direct-challenge\|data-settings-trust-opponent-score" \
   "$ROOT/components/profile-view.tsx" | head -8
-grep -n "ZQ-201-arena\|data-match-submode-tabs\|data-arena-publish" \
-  "$ROOT/components/friends-view.tsx" | head -12
+grep -n "ZQ-201-arena\|ZQ-201-ia-tabs\|data-match-submode-tabs\|data-arena-host\|data-match-flow-hint\|data-match-results-panel" \
+  "$ROOT/components/friends-view.tsx" | head -20
 test -f "$ROOT/app/api/friends/arena/route.ts"
+grep -n "listArenaBoard\|arenaBoardPhase" "$ROOT/lib/match-intros.ts" | head -8
 
 echo "==> Done. Next: off-box next build + sync .next artifact."
 echo "BACKUP=$BACKUP"

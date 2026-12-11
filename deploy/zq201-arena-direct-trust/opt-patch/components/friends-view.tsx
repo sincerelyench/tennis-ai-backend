@@ -512,10 +512,15 @@ export function FriendsView({
   const [arenaLevelMax, setArenaLevelMax] = useState(4.0);
   const [arenaStartsAt, setArenaStartsAt] = useState("");
   const [arenaVenueNote, setArenaVenueNote] = useState("");
+  const [arenaMine, setArenaMine] = useState<MatchIntroRow[]>([]);
+  const [arenaUpcoming, setArenaUpcoming] = useState<MatchIntroRow[]>([]);
   const [arenaOpenList, setArenaOpenList] = useState<MatchIntroRow[]>([]);
+  const [arenaLive, setArenaLive] = useState<MatchIntroRow[]>([]);
+  const [arenaEnded, setArenaEnded] = useState<MatchIntroRow[]>([]);
   const [arenaBusy, setArenaBusy] = useState(false);
   const [arenaNote, setArenaNote] = useState("");
   // ZQ-201-arena-state
+  // ZQ-201-ia-tabs
 
   const [matchHintIdx, setMatchHintIdx] = useState(0);
   const [matched, setMatched] = useState<MatchCandidate | null>(null);
@@ -1829,7 +1834,11 @@ export function FriendsView({
 
   async function refreshArenaOpen() {
     if (!session.phone || !cityId) {
+      setArenaMine([]);
+      setArenaUpcoming([]);
       setArenaOpenList([]);
+      setArenaLive([]);
+      setArenaEnded([]);
       return;
     }
     try {
@@ -1837,14 +1846,35 @@ export function FriendsView({
         `/tennis/api/friends/arena?cityId=${encodeURIComponent(cityId)}`,
         { credentials: "include" },
       );
-      const data = (await res.json()) as { open?: MatchIntroRow[]; error?: string };
+      const data = (await res.json()) as {
+        mine?: MatchIntroRow[];
+        upcoming?: MatchIntroRow[];
+        open?: MatchIntroRow[];
+        openEligible?: MatchIntroRow[];
+        live?: MatchIntroRow[];
+        ended?: MatchIntroRow[];
+        error?: string;
+      };
       if (!res.ok) {
+        setArenaMine([]);
+        setArenaUpcoming([]);
         setArenaOpenList([]);
+        setArenaLive([]);
+        setArenaEnded([]);
         return;
       }
+      setArenaMine(Array.isArray(data.mine) ? data.mine : []);
+      setArenaUpcoming(Array.isArray(data.upcoming) ? data.upcoming : []);
+      // 看板分区用全员可见 open/upcoming；应战按钮在行内按 openArena && !iAmFrom 显示
       setArenaOpenList(Array.isArray(data.open) ? data.open : []);
+      setArenaLive(Array.isArray(data.live) ? data.live : []);
+      setArenaEnded(Array.isArray(data.ended) ? data.ended : []);
     } catch {
+      setArenaMine([]);
+      setArenaUpcoming([]);
       setArenaOpenList([]);
+      setArenaLive([]);
+      setArenaEnded([]);
     }
   }
 
@@ -1942,159 +1972,234 @@ export function FriendsView({
     // ZQ-201-arena-refresh
   }, [isMatchSurface, matchSubMode, cityId, session.phone]);
 
-  const myOpenArenas = sentPending.filter((row) => row.kind === "arena" && row.openArena);
+  function formatArenaWhen(iso?: string | null) {
+    if (!iso) return "";
+    try {
+      return new Date(iso).toLocaleString(locale === "zh" ? "zh-CN" : "en", {
+        month: "numeric",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    } catch {
+      return "";
+    }
+  }
+
+  function arenaRowMeta(row: MatchIntroRow) {
+    const level =
+      typeof row.levelMin === "number" && typeof row.levelMax === "number"
+        ? `${row.levelMin.toFixed(1)}–${row.levelMax.toFixed(1)}`
+        : "";
+    const when = formatArenaWhen(row.startsAt);
+    const venue = String(row.venueNote || "").trim();
+    return [level, when, venue].filter(Boolean).join(" · ");
+  }
+
+  const arenaBoardEmpty =
+    arenaUpcoming.length + arenaOpenList.length + arenaLive.length + arenaEnded.length === 0 &&
+    arenaMine.length === 0;
 
   const arenaBlock = (
-    <section className="space-y-3" data-arena="true" aria-label={t("friends.arenaTitle")}>
-      <div>
-        <h2 className="text-sm font-semibold text-foreground">{t("friends.arenaTitle")}</h2>
-      </div>
-      <div className="space-y-3 rounded-lg border border-border bg-card p-4">
-        <div className="space-y-1">
-          <label htmlFor="arena-starts-at" className="text-[11px] font-medium text-muted-foreground">
-            {t("friends.arenaStartTime")}
-          </label>
-          <input
-            id="arena-starts-at"
-            type="datetime-local"
-            data-arena-starts-at="true"
-            value={arenaStartsAt}
-            onChange={(e) => setArenaStartsAt(e.target.value)}
-            className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <div className="space-y-1">
-            <label htmlFor="arena-level-min" className="text-[11px] font-medium text-muted-foreground">
-              {t("friends.arenaLevelMin")}
-            </label>
-            <select
-              id="arena-level-min"
-              data-arena-level-min="true"
-              value={String(arenaLevelMin)}
-              onChange={(e) => setArenaLevelMin(Number(e.target.value))}
-              className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm"
-            >
-              {LEVEL_OPTIONS.map((lv) => (
-                <option key={`min-${lv}`} value={lv}>
-                  {lv.toFixed(1)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="space-y-1">
-            <label htmlFor="arena-level-max" className="text-[11px] font-medium text-muted-foreground">
-              {t("friends.arenaLevelMax")}
-            </label>
-            <select
-              id="arena-level-max"
-              data-arena-level-max="true"
-              value={String(arenaLevelMax)}
-              onChange={(e) => setArenaLevelMax(Number(e.target.value))}
-              className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm"
-            >
-              {LEVEL_OPTIONS.map((lv) => (
-                <option key={`max-${lv}`} value={lv}>
-                  {lv.toFixed(1)}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-        <div className="space-y-1">
-          <label htmlFor="arena-venue-note" className="text-[11px] font-medium text-muted-foreground">
-            {t("friends.arenaVenueNote")}
-          </label>
-          <input
-            id="arena-venue-note"
-            data-arena-venue-note="true"
-            value={arenaVenueNote}
-            onChange={(e) => setArenaVenueNote(e.target.value)}
-            placeholder={t("friends.arenaVenueNotePh")}
-            className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm"
-          />
-        </div>
-        <button
-          type="button"
-          data-arena-publish="true"
-          disabled={arenaBusy}
-          onClick={() => void publishArena()}
-          className="relative h-12 w-full overflow-hidden rounded-xl bg-primary text-base font-bold text-primary-foreground shadow-sm transition active:scale-[0.99] disabled:opacity-60"
-        >
-          {t("friends.arenaPublish")}
-        </button>
-        {arenaNote ? (
-          <p className="text-xs text-muted-foreground" data-arena-note="true">
-            {arenaNote}
+    <div className="space-y-6" data-arena-panel="true">
+      <section className="space-y-3" data-arena-host="true" aria-label={t("friends.arenaHostTitle")}>
+        <div>
+          <h2 className="text-sm font-semibold text-foreground">{t("friends.arenaHostTitle")}</h2>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground" data-arena-host-hint="true">
+            {t("friends.arenaHostHint")}
           </p>
-        ) : null}
-      </div>
-
-      {myOpenArenas.length > 0 ? (
-        <div className="space-y-2" data-arena-my-open="true">
-          <h3 className="text-xs font-semibold text-foreground">{t("friends.arenaMyOpen")}</h3>
-          {myOpenArenas.map((row) => (
-            <div
-              key={row.id}
-              className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2"
-              data-arena-my-row={row.id}
-            >
-              <div className="min-w-0 text-xs text-muted-foreground">
-                <p className="truncate text-sm font-medium text-foreground">
-                  {(row.levelMin ?? 2).toFixed(1)}–{(row.levelMax ?? 5).toFixed(1)}
-                </p>
-                <p className="truncate">
-                  {row.startsAt ? new Date(row.startsAt).toLocaleString() : ""}
-                </p>
-              </div>
-              <button
-                type="button"
-                data-arena-cancel={row.id}
-                disabled={arenaBusy}
-                onClick={() => void cancelArena(row.id)}
-                className="shrink-0 rounded-md border border-border px-2.5 py-1.5 text-xs font-medium"
-              >
-                {t("friends.arenaCancel")}
-              </button>
-            </div>
-          ))}
         </div>
-      ) : null}
+        <div className="space-y-3 rounded-lg border border-border bg-card p-4">
+          <div className="space-y-1">
+            <label htmlFor="arena-starts-at" className="text-[11px] font-medium text-muted-foreground">
+              {t("friends.arenaStartTime")}
+            </label>
+            <input
+              id="arena-starts-at"
+              type="datetime-local"
+              data-arena-starts-at="true"
+              value={arenaStartsAt}
+              onChange={(e) => setArenaStartsAt(e.target.value)}
+              className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <label htmlFor="arena-level-min" className="text-[11px] font-medium text-muted-foreground">
+                {t("friends.arenaLevelMin")}
+              </label>
+              <select
+                id="arena-level-min"
+                data-arena-level-min="true"
+                value={String(arenaLevelMin)}
+                onChange={(e) => setArenaLevelMin(Number(e.target.value))}
+                className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm"
+              >
+                {LEVEL_OPTIONS.map((lv) => (
+                  <option key={`min-${lv}`} value={lv}>
+                    {lv.toFixed(1)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="arena-level-max" className="text-[11px] font-medium text-muted-foreground">
+                {t("friends.arenaLevelMax")}
+              </label>
+              <select
+                id="arena-level-max"
+                data-arena-level-max="true"
+                value={String(arenaLevelMax)}
+                onChange={(e) => setArenaLevelMax(Number(e.target.value))}
+                className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm"
+              >
+                {LEVEL_OPTIONS.map((lv) => (
+                  <option key={`max-${lv}`} value={lv}>
+                    {lv.toFixed(1)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="arena-venue-note" className="text-[11px] font-medium text-muted-foreground">
+              {t("friends.arenaVenueNote")}
+            </label>
+            <input
+              id="arena-venue-note"
+              data-arena-venue-note="true"
+              value={arenaVenueNote}
+              onChange={(e) => setArenaVenueNote(e.target.value)}
+              placeholder={t("friends.arenaVenueNotePh")}
+              className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm"
+            />
+          </div>
+          <button
+            type="button"
+            data-arena-publish="true"
+            disabled={arenaBusy}
+            onClick={() => void publishArena()}
+            className="relative h-12 w-full overflow-hidden rounded-xl bg-primary text-base font-bold text-primary-foreground shadow-sm transition active:scale-[0.99] disabled:opacity-60"
+          >
+            {t("friends.arenaPublish")}
+          </button>
+          {arenaNote ? (
+            <p className="text-xs text-muted-foreground" data-arena-note="true">
+              {arenaNote}
+            </p>
+          ) : null}
+        </div>
 
-      <div className="space-y-2" data-arena-open-list="true">
-        <h3 className="text-xs font-semibold text-foreground">{t("friends.arenaOpenList")}</h3>
-        {arenaOpenList.length === 0 ? (
+        {arenaMine.length > 0 ? (
+          <div className="space-y-2" data-arena-my-list="true">
+            {arenaMine.map((row) => {
+              const open = Boolean(row.openArena);
+              const opponent = row.toName || row.opponentName || "";
+              return (
+                <div
+                  key={row.id}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2"
+                  data-arena-my-row={row.id}
+                  data-arena-my-open={open ? "true" : "false"}
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-foreground">
+                      {open
+                        ? t("friends.arenaWaiting")
+                        : opponent
+                          ? t("friends.arenaVs", { name: opponent })
+                          : t("friends.arenaTitle")}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">{arenaRowMeta(row)}</p>
+                  </div>
+                  {open ? (
+                    <button
+                      type="button"
+                      data-arena-cancel={row.id}
+                      disabled={arenaBusy}
+                      onClick={() => void cancelArena(row.id)}
+                      className="shrink-0 rounded-md border border-border px-2.5 py-1.5 text-xs font-medium"
+                    >
+                      {t("friends.arenaCancel")}
+                    </button>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+      </section>
+
+      <section className="space-y-3" data-arena-board="true" aria-label={t("friends.arenaBoardTitle")}>
+        <div>
+          <h2 className="text-sm font-semibold text-foreground">{t("friends.arenaBoardTitle")}</h2>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">{t("friends.arenaBoardHint")}</p>
+        </div>
+
+        {arenaBoardEmpty ? (
           <p className="text-xs text-muted-foreground" data-arena-open-empty="true">
             {t("friends.arenaOpenEmpty")}
           </p>
-        ) : (
-          arenaOpenList.map((row) => (
-            <div
-              key={row.id}
-              className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2"
-              data-arena-open-row={row.id}
-            >
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-foreground">{row.fromName}</p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {(row.levelMin ?? 2).toFixed(1)}–{(row.levelMax ?? 5).toFixed(1)}
-                  {row.startsAt ? ` · ${new Date(row.startsAt).toLocaleString()}` : ""}
-                </p>
-              </div>
-              <button
-                type="button"
-                data-arena-accept={row.id}
-                disabled={arenaBusy}
-                onClick={() => void acceptArena(row.id)}
-                className="shrink-0 rounded-md bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-60"
-              >
-                {t("friends.arenaAccept")}
-              </button>
+        ) : null}
+
+        {[
+          { key: "open", title: t("friends.arenaSectionOpen"), rows: arenaOpenList, accept: true },
+          { key: "upcoming", title: t("friends.arenaSectionUpcoming"), rows: arenaUpcoming, accept: true },
+          { key: "live", title: t("friends.arenaSectionLive"), rows: arenaLive, accept: false },
+          { key: "ended", title: t("friends.arenaSectionEnded"), rows: arenaEnded, accept: false },
+        ].map((sec) =>
+          sec.rows.length === 0 ? null : (
+            <div key={sec.key} className="space-y-2" data-arena-section={sec.key}>
+              <h3 className="text-xs font-semibold text-foreground">{sec.title}</h3>
+              {sec.rows.map((row) => {
+                const canAccept = sec.accept && Boolean(row.openArena) && row.iAmFrom !== true;
+                const opponent = row.toName || row.opponentName || "";
+                const linked = row.linkedScore;
+                const scoreSets = linked && Array.isArray(linked.sets) ? linked.sets : [];
+                const scoreText = scoreSets.length
+                  ? scoreSets.map((pair) => `${pair[0]}-${pair[1]}`).join(" / ")
+                  : "";
+                return (
+                  <div
+                    key={row.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2"
+                    data-arena-board-row={row.id}
+                    data-arena-board-phase={sec.key}
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-foreground">
+                        {row.fromName}
+                        {opponent ? ` · ${opponent}` : ""}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">{arenaRowMeta(row)}</p>
+                      {sec.key === "ended" && scoreText ? (
+                        <p className="mt-0.5 text-xs tabular-nums text-foreground" data-arena-result={row.id}>
+                          {scoreText}
+                        </p>
+                      ) : null}
+                      {sec.key === "live" && !scoreText ? (
+                        <p className="mt-0.5 text-xs text-muted-foreground">{t("friends.arenaResultPending")}</p>
+                      ) : null}
+                    </div>
+                    {canAccept ? (
+                      <button
+                        type="button"
+                        data-arena-accept={row.id}
+                        disabled={arenaBusy}
+                        onClick={() => void acceptArena(row.id)}
+                        className="shrink-0 rounded-md bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-60"
+                      >
+                        {t("friends.arenaAccept")}
+                      </button>
+                    ) : null}
+                  </div>
+                );
+              })}
             </div>
-          ))
+          ),
         )}
-      </div>
-    </section>
+      </section>
+    </div>
   );
   // ZQ-201-arena-helpers
 
@@ -2102,6 +2207,9 @@ export function FriendsView({
       <section className="space-y-3" data-matchmaking="true" aria-label={t("friends.matchTitle")}>
         <div>
           <h2 className="text-sm font-semibold text-foreground">{t("friends.matchTitle")}</h2>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground" data-match-flow-hint="true">
+            {t("friends.matchFlowHint")}
+          </p>
         </div>
 
         <div className="space-y-3 rounded-lg border border-border bg-card p-4">
@@ -2526,6 +2634,9 @@ export function FriendsView({
         </button>
       </div>
       {matchSubMode === "match" ? matchmakingBlock : arenaBlock}
+
+      {matchSubMode === "match" ? (
+      <div className="space-y-6" data-match-results-panel="true">
 
       <section
         className="space-y-4"
@@ -3191,11 +3302,11 @@ export function FriendsView({
         ) : null}
       </section>
 
-      {introInbox.some(isOpenInvite) ? (
+      {introInbox.some((row) => row.kind !== "arena" && isOpenInvite(row)) ? (
         <section className="space-y-2" data-match-intro-inbox="true">
           <h2 className="text-sm font-semibold text-foreground">{t("friends.matchIntroInbox")}</h2>
           <div className="overflow-hidden rounded-lg border border-border bg-card">
-            {introInbox.filter(isOpenInvite).map((row, index, list) => (
+            {introInbox.filter((row) => row.kind !== "arena" && isOpenInvite(row)).map((row, index, list) => (
               <div
                 key={row.id}
                 data-match-intro-inbox-row={row.id}
@@ -3235,13 +3346,13 @@ export function FriendsView({
 
       <section className="space-y-2" data-match-sent-pending="true" aria-label={t("friends.matchSentPendingTitle")}>
         <h2 className="text-sm font-semibold text-foreground">{t("friends.matchSentPendingTitle")}</h2>
-        {sentPending.filter(isSentPendingInvite).length === 0 ? (
+        {sentPending.filter((row) => row.kind !== "arena" && isSentPendingInvite(row)).length === 0 ? (
           <p className="text-xs text-muted-foreground" data-match-sent-pending-empty="true">
             {t("friends.matchSentPendingEmpty")}
           </p>
         ) : (
           <div className="overflow-hidden rounded-lg border border-border bg-card">
-            {sentPending.filter(isSentPendingInvite).map((row, index, list) => {
+            {sentPending.filter((row) => row.kind !== "arena" && isSentPendingInvite(row)).map((row, index, list) => {
               const opponent =
                 row.opponentName ||
                 row.toName ||
@@ -3275,6 +3386,8 @@ export function FriendsView({
           </div>
         )}
       </section>
+      </div>
+      ) : null}
       </div>
       ) : (
       <div className="space-y-6" data-friends-main-panel="ladder" data-friends-ladder-panel="true" data-ladder-panel-order="ladder-results">

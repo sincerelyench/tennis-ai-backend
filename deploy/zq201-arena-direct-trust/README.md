@@ -6,7 +6,9 @@
 
 | 能力 | 默认 | 说明 |
 | --- | --- | --- |
-| 擂台 | — | 选时间 + 对手水平范围 → 同城开放列表 → 先应战者锁定 → 约球成功/通知对齐现网 |
+| 约球子 Tab | — | **匹配** \| **擂台**（燕青 IA 2026-12-11） |
+| 匹配 | — | 先选人；短说明「先匹配 → 再留言/线下约时间场地」；保留约球结果区（邀请/通过/比分） |
+| 擂台 | — | **你的摆擂** + **擂台列表**（同城全员可见：开放/未来/进行中/已结束及结果）；先定时间场地与水平，等人应战 |
 | 允许对方直接挑战成功 | **关** | 开：他人挑战/约战无需接受即成功（通知仍发） |
 | 信任对方录入的比分 | **关** | 开：对方录分后无需你确认即写 UTR/排行 |
 
@@ -19,7 +21,8 @@ deploy/zq201-arena-direct-trust/
   opt-patch/          # auth / intros / scores / profile / arena API / i18n …
   scripts/
     apply-on-server.sh
-    inject-friends-arena.py   # 约球 Tab 擂台 UI（外科注入）
+    inject-friends-arena.py              # 匹配|擂台 tabs（外科注入）
+    restructure-match-arena-ia.py        # 匹配结果区 / 摆擂+看板 IA
   tests/
   mp-patch/ZQ201-NOTE.txt
   preview/index.html

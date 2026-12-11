@@ -5,6 +5,7 @@ import {
   acceptArenaChallenge,
   cancelIntro,
   createArenaChallenge,
+  listArenaBoard,
   listOpenArenaChallenges,
   publicIntro,
 } from "@/lib/match-intros";
@@ -15,7 +16,8 @@ export async function OPTIONS(request: Request) {
 
 /**
  * GET /api/friends/arena?cityId=
- * Open 擂台 list for the city (same-city rule). Filters by viewer level when set.
+ * 擂台看板：mine + upcoming/open/live/ended（同城全员可见）.
+ * 保留 open 字段兼容旧客户端。
  */
 export async function GET(request: Request) {
   const jar = await cookies();
@@ -30,14 +32,25 @@ export async function GET(request: Request) {
     displayName: session.displayName || "",
   };
   const locale = request.headers.get("accept-language") || "";
-  const open = listOpenArenaChallenges({ cityId, viewer: sessionUser });
+  const board = listArenaBoard({ cityId, viewer: sessionUser });
+  // Accept-eligible open list still level-filters (excluding own)
+  const openEligible = listOpenArenaChallenges({ cityId, viewer: sessionUser });
+
+  const pub = (row: (typeof board.mine)[number]) => publicIntro(row, locale, sessionUser);
 
   return json(request, {
     ok: true,
     cityId,
-    open: open.map((row) => publicIntro(row, locale, sessionUser)),
-    count: open.length,
-    empty: open.length === 0,
+    mine: board.mine.map(pub),
+    upcoming: board.upcoming.map(pub),
+    open: board.open.map(pub),
+    live: board.live.map(pub),
+    ended: board.ended.map(pub),
+    /** 可应战子集（水平过滤、不含自己） */
+    openEligible: openEligible.map(pub),
+    count: board.upcoming.length + board.open.length + board.live.length + board.ended.length,
+    empty:
+      board.upcoming.length + board.open.length + board.live.length + board.ended.length === 0,
   });
 }
 

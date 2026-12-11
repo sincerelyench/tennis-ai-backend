@@ -31,6 +31,8 @@ test("match-intros: direct-by-preference + arena APIs", () => {
   assert.match(src, /isAllowDirectChallengeSuccess\(getUser\(toPhone\)\)/);
   assert.match(src, /export function createArenaChallenge/);
   assert.match(src, /export function listOpenArenaChallenges/);
+  assert.match(src, /export function listArenaBoard/);
+  assert.match(src, /export function arenaBoardPhase/);
   assert.match(src, /export function acceptArenaChallenge/);
   assert.match(src, /export function expireOpenArenas/);
   assert.match(src, /export function isOpenArenaIntro/);
@@ -64,49 +66,64 @@ test("i18n zh/en keys for arena + settings", () => {
     "allowDirectChallengeSuccess",
     "trustOpponentScore",
     "matchModeArena",
+    "matchFlowHint",
+    "arenaHostTitle",
+    "arenaBoardTitle",
+    "arenaSectionLive",
     "arenaPublish",
     "arenaAccept",
     "允许对方直接挑战成功",
     "信任对方录入的比分",
-    "擂台",
+    "你的摆擂",
+    "擂台列表",
+    "先匹配到人",
   ]) {
     assert.match(src, new RegExp(key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }
   assert.doesNotMatch(src, /SwingVision|Apple Watch/);
 });
 
-test("arena route exists", () => {
+test("arena route returns board buckets", () => {
   const src = read("app/api/friends/arena/route.ts");
   assert.match(src, /createArenaChallenge/);
   assert.match(src, /acceptArenaChallenge/);
-  assert.match(src, /listOpenArenaChallenges/);
+  assert.match(src, /listArenaBoard/);
+  assert.match(src, /upcoming:/);
+  assert.match(src, /live:/);
+  assert.match(src, /ended:/);
 });
 
-test("inject-friends-arena is idempotent on live-shaped snapshot", () => {
-  const snapCandidates = [
-    path.join(opt, "components/friends-view.tsx"),
-    "/cursor/stores/bc-f98fd786-b5b4-41c4-9e5b-4a743d4f7816/media/ladder-no-q-live/friends-view.tsx",
-  ].filter((p) => fs.existsSync(p));
-  assert.ok(snapCandidates.length > 0);
+test("friends-view IA: match keeps results; arena has host+board", () => {
+  const src = read("components/friends-view.tsx");
+  assert.match(src, /ZQ-201-ia-tabs/);
+  assert.match(src, /data-match-flow-hint/);
+  assert.match(src, /data-match-results-panel/);
+  assert.match(src, /data-arena-host/);
+  assert.match(src, /data-arena-board/);
+  assert.match(src, /data-arena-section=\{sec\.key\}/);
+  assert.match(src, /matchSubMode === "match" \? \(/);
+});
 
-  // Use uninjected ladder-no-q if available; else strip markers from kit copy for round-trip.
-  let base = snapCandidates.find((p) => !p.includes("opt-patch")) || snapCandidates[0];
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "zq201-friends-"));
+test("inject + restructure IA are idempotent on store snapshot", () => {
+  const restructure = path.join(root, "scripts/restructure-match-arena-ia.py");
+  const snap =
+    "/cursor/stores/bc-f98fd786-b5b4-41c4-9e5b-4a743d4f7816/media/ladder-no-q-live/friends-view.tsx";
+  assert.ok(fs.existsSync(snap));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "zq201-ia-"));
   const target = path.join(dir, "friends-view.tsx");
-  let src = fs.readFileSync(base, "utf8");
-  // If already injected (kit copy), still verify idempotent second run.
-  fs.writeFileSync(target, src);
+  fs.copyFileSync(snap, target);
   execFileSync("python3", [injectFriends, target], { stdio: "pipe" });
+  execFileSync("python3", [restructure, target], { stdio: "pipe" });
   const out1 = fs.readFileSync(target, "utf8");
-  assert.match(out1, /ZQ-201-arena-state/);
-  assert.match(out1, /data-match-submode-tabs/);
-  assert.match(out1, /data-arena-publish/);
-  assert.match(out1, /kind: "match" \| "challenge" \| "arena"/);
+  assert.match(out1, /ZQ-201-ia-tabs/);
+  assert.match(out1, /data-match-results-panel/);
+  assert.match(out1, /data-arena-host/);
   execFileSync("python3", [injectFriends, target], { stdio: "pipe" });
+  execFileSync("python3", [restructure, target], { stdio: "pipe" });
   const out2 = fs.readFileSync(target, "utf8");
   assert.equal(
-    (out2.match(/data-match-submode-tabs/g) || []).length,
-    (out1.match(/data-match-submode-tabs/g) || []).length,
+    (out2.match(/data-arena-host/g) || []).length,
+    (out1.match(/data-arena-host/g) || []).length,
   );
 });
 
