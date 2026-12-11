@@ -60,6 +60,8 @@ echo "==> Surgical inject friends-view (擂台 tab; keep other live edits)"
 python3 "$PATCH_DIR/scripts/inject-friends-arena.py" "$ROOT/components/friends-view.tsx"
 echo "==> Restructure IA: 匹配 keeps results; 擂台 = 摆擂 + public board"
 python3 "$PATCH_DIR/scripts/restructure-match-arena-ia.py" "$ROOT/components/friends-view.tsx"
+echo "==> Arena success title in 约球成功 list"
+python3 "$PATCH_DIR/scripts/patch-arena-success-title.py" "$ROOT"
 
 echo "==> MP patch note (WebView inherits H5; no native page change required)"
 mkdir -p /var/www/apk 2>/dev/null || true

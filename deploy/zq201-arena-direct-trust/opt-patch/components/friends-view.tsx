@@ -2707,8 +2707,11 @@ export function FriendsView({
                         <p
                           className="truncate text-sm font-semibold text-foreground"
                           data-match-success-opponent-name={opponent}
+                          data-match-success-kind={row.kind || "match"}
                         >
-                          {t("friends.matchSuccessRecord", { name: opponent })}
+                          {row.kind === "arena"
+                            ? t("friends.matchSuccessRecordArena", { name: opponent })
+                            : t("friends.matchSuccessRecord", { name: opponent })}
                         </p>
                         {row.opponentWechat ? (
                           <p

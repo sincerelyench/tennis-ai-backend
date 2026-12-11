@@ -77,6 +77,8 @@ test("i18n zh/en keys for arena + settings", () => {
     "你的摆擂",
     "擂台列表",
     "先匹配到人",
+    "matchSuccessRecordArena",
+    "与 {name} 约擂台成功",
   ]) {
     assert.match(src, new RegExp(key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }
@@ -102,6 +104,17 @@ test("friends-view IA: match keeps results; arena has host+board", () => {
   assert.match(src, /data-arena-board/);
   assert.match(src, /data-arena-section=\{sec\.key\}/);
   assert.match(src, /matchSubMode === "match" \? \(/);
+  assert.match(src, /matchSuccessRecordArena/);
+  assert.match(src, /row\.kind === "arena"/);
+  assert.match(src, /data-match-success-kind=\{row\.kind \|\| "match"\}/);
+});
+
+test("match-intros: locked arena counts as 约球成功", () => {
+  const src = read("lib/match-intros.ts");
+  assert.match(src, /export function isSuccessfulIntro/);
+  assert.match(src, /if \(isSuccessfulIntro\(intro\)\) success\.push\(intro\)/);
+  assert.match(src, /intro\.acceptedAt = now/);
+  assert.match(src, /acceptArenaChallenge/);
 });
 
 test("inject + restructure IA are idempotent on store snapshot", () => {

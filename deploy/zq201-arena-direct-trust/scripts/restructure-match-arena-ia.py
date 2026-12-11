@@ -433,6 +433,25 @@ def main() -> None:
     # Success list: keep non-arena primary; arena success still visible on match? Spec says match keeps 约球结果.
     # Arena-locked matches are also "约球成功" — keep them in success list (kind arena with acceptedAt).
     # No filter.
+    # Title: arena rows → 「与{对方}约擂台成功」; ordinary match keeps 「与某某约球成功」.
+    old_success_title = (
+        '                          {t("friends.matchSuccessRecord", { name: opponent })}\n'
+    )
+    new_success_title = (
+        '                          {row.kind === "arena"\n'
+        '                            ? t("friends.matchSuccessRecordArena", { name: opponent })\n'
+        '                            : t("friends.matchSuccessRecord", { name: opponent })}\n'
+    )
+    if "matchSuccessRecordArena" not in text and old_success_title in text:
+        text = text.replace(old_success_title, new_success_title, 1)
+    if 'data-match-success-opponent-name={opponent}' in text and "data-match-success-kind=" not in text:
+        text = text.replace(
+            'data-match-success-opponent-name={opponent}\n                        >',
+            'data-match-success-opponent-name={opponent}\n'
+            '                          data-match-success-kind={row.kind || "match"}\n'
+            "                        >",
+            1,
+        )
 
     path.write_text(text, encoding="utf-8")
     print(f"restructured IA into {path}")
