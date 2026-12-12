@@ -14,3 +14,10 @@
 ## 部署
 
 异机构建 + `sync-next-artifact.sh`；禁产机 `next build`。
+
+
+## 游客排行榜（同轮补丁）
+
+现网曾出现：源码 `middleware` 已把 `/ladder` 列入公开路径，但 **LIVE `.next` 未编入**，导致未登录访问 `/tennis/ladder` → 307 登录、`/api/friends/ladder` → 401。
+
+修复：`opt-patch/middleware.ts` 明确放行 `/ladder`、`/tennis/ladder`、`/api/friends/ladder`、`/tennis/api/friends/ladder`（及 guest leaderboard 的 `/tennis` 前缀）。
