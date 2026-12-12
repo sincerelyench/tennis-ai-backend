@@ -136,23 +136,61 @@ export function initialPointsFromSelfLevel(
 
 const DEFAULT_SELF_LEVEL = 3.0;
 
+/** Points season timezone — annual reset at Jan 1 00:00 here. */
+export const POINTS_TZ = "Asia/Shanghai";
+
 /**
- * Min confirmed ladder matches before dropping「暂定」(display only).
- * 2.0–3.0 → 5; 3.5 → 10; 4.0+ → 15.
+ * Calendar year for the points season in Asia/Shanghai.
+ * Boundary: 12/31 23:59:59.999 CST → year Y; 1/1 00:00:00.000 CST → year Y+1.
  */
-export function provisionalMatchThreshold(selfLevel: number | null | undefined): number {
-  const level =
-    typeof selfLevel === "number" && Number.isFinite(selfLevel) ? selfLevel : DEFAULT_SELF_LEVEL;
-  if (level <= 3.0) return 5;
-  if (level < 4.0) return 10;
-  return 15;
+export function pointsSeasonYear(at: Date | string | number = new Date()): number {
+  const d = at instanceof Date ? at : new Date(at);
+  if (!Number.isFinite(d.getTime())) {
+    return pointsSeasonYear(new Date());
+  }
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: POINTS_TZ,
+    year: "numeric",
+  }).formatToParts(d);
+  return Number(parts.find((p) => p.type === "year")?.value);
 }
 
-export function isPointsProvisional(
-  confirmedMatchCount: number,
-  selfLevel: number | null | undefined,
+/**
+ * Whether a match timestamp falls in the given Shanghai calendar year.
+ * Accepts ISO datetime or date-only (`YYYY-MM-DD` → noon CST).
+ * Missing/invalid date → false (excluded from season totals).
+ */
+export function matchInPointsSeason(
+  isoOrDate: string | null | undefined,
+  seasonYear: number,
+  fallback?: string | null,
 ): boolean {
-  return confirmedMatchCount < provisionalMatchThreshold(selfLevel);
+  const raw = String(isoOrDate || fallback || "").trim();
+  if (!raw) return false;
+  let ms: number;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    ms = Date.parse(`${raw}T12:00:00+08:00`);
+  } else {
+    ms = Date.parse(raw);
+  }
+  if (!Number.isFinite(ms)) return false;
+  return pointsSeasonYear(ms) === seasonYear;
+}
+
+/**
+ * @deprecated 暂定 removed (燕青 2026-12-13). Always returns false.
+ * Kept so older call sites compile; UI must not show provisional copy.
+ */
+export function provisionalMatchThreshold(_selfLevel?: number | null): number {
+  return 0;
+}
+
+/** @deprecated Always false — no provisional label. */
+export function isPointsProvisional(
+  _confirmedMatchCount?: number,
+  _selfLevel?: number | null,
+): boolean {
+  return false;
 }
 
 /** Map set winner to E_actual for side A. Draw → 0.5. */

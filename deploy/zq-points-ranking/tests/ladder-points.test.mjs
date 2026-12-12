@@ -78,10 +78,20 @@ describe("ladder-points v2 formula", () => {
     assert.equal(mod.roundPoints(12.6), 13);
   });
 
-  it("provisional thresholds unchanged", () => {
-    assert.equal(mod.provisionalMatchThreshold(2.5), 5);
-    assert.equal(mod.provisionalMatchThreshold(3.5), 10);
-    assert.equal(mod.provisionalMatchThreshold(4), 15);
+  it("provisional always off", () => {
+    assert.equal(mod.isPointsProvisional(0, 3), false);
+    assert.equal(mod.isPointsProvisional(100, 5), false);
+    assert.equal(mod.provisionalMatchThreshold(3), 0);
+  });
+
+  it("points season year uses Asia/Shanghai boundaries", () => {
+    // 2025-12-31 23:30 CST = 2025-12-31 15:30Z
+    assert.equal(mod.pointsSeasonYear("2025-12-31T15:30:00.000Z"), 2025);
+    // 2026-01-01 00:00 CST = 2025-12-31 16:00Z
+    assert.equal(mod.pointsSeasonYear("2025-12-31T16:00:00.000Z"), 2026);
+    assert.equal(mod.matchInPointsSeason("2026-06-01T12:00:00+08:00", 2026), true);
+    assert.equal(mod.matchInPointsSeason("2025-06-01T12:00:00+08:00", 2026), false);
+    assert.equal(mod.matchInPointsSeason("2026-03-15", 2026), true);
   });
 });
 
@@ -300,6 +310,9 @@ function LadderRowView({
     assert.match(out, /String\(Math\.round\(pointsValue\)\)/);
     assert.match(out, /const ratingLabel = row\.rating\.toFixed\(3\)/);
     assert.doesNotMatch(out, /data-ladder-metric-toggle/);
+    assert.doesNotMatch(out, /data-ladder-points-provisional/);
+    assert.doesNotMatch(out, /data-ladder-unproven-note/);
+    assert.doesNotMatch(out, /provisionalNote/);
     rmSync(dir, { recursive: true, force: true });
   });
 

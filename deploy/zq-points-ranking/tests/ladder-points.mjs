@@ -65,18 +65,38 @@ export function initialPointsFromSelfLevel(_selfLevel) {
   return 0;
 }
 
-const DEFAULT_SELF_LEVEL = 3.0;
+export const POINTS_TZ = "Asia/Shanghai";
 
-export function provisionalMatchThreshold(selfLevel) {
-  const level =
-    typeof selfLevel === "number" && Number.isFinite(selfLevel) ? selfLevel : DEFAULT_SELF_LEVEL;
-  if (level <= 3.0) return 5;
-  if (level < 4.0) return 10;
-  return 15;
+export function pointsSeasonYear(at = new Date()) {
+  const d = at instanceof Date ? at : new Date(at);
+  if (!Number.isFinite(d.getTime())) return pointsSeasonYear(new Date());
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: POINTS_TZ,
+    year: "numeric",
+  }).formatToParts(d);
+  return Number(parts.find((p) => p.type === "year")?.value);
 }
 
-export function isPointsProvisional(confirmedMatchCount, selfLevel) {
-  return confirmedMatchCount < provisionalMatchThreshold(selfLevel);
+export function matchInPointsSeason(isoOrDate, seasonYear, fallback) {
+  const raw = String(isoOrDate || fallback || "").trim();
+  if (!raw) return false;
+  let ms;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    ms = Date.parse(`${raw}T12:00:00+08:00`);
+  } else {
+    ms = Date.parse(raw);
+  }
+  if (!Number.isFinite(ms)) return false;
+  return pointsSeasonYear(ms) === seasonYear;
+}
+
+/** @deprecated 暂定 removed — always 0 / false. */
+export function provisionalMatchThreshold() {
+  return 0;
+}
+
+export function isPointsProvisional() {
+  return false;
 }
 
 export function actualForSideA(winner) {

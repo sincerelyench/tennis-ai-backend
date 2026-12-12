@@ -87,6 +87,15 @@ if grep -q 'pointsValue.toFixed(1)' "$ROOT/components/friends-view.tsx"; then
   echo "ERROR: 积分列仍有 toFixed(1)" >&2
   exit 1
 fi
+if grep -q 'data-ladder-points-provisional\|data-ladder-unproven-note\|provisionalNote' \
+  "$ROOT/components/friends-view.tsx"; then
+  echo "ERROR: 暂定/未经比赛证明 UI 仍在" >&2
+  exit 1
+fi
+if ! grep -q 'pointsSeasonYear\|matchInPointsSeason\|POINTS_TZ' "$ROOT/lib/ladder-points.ts"; then
+  echo "ERROR: 赛季年过滤缺失" >&2
+  exit 1
+fi
 if ! grep -Fq 'rating: round3(ratings[p.id])' "$ROOT/lib/local-ladder.ts"; then
   echo "ERROR: local-ladder published rating must use round3" >&2
   exit 1
@@ -102,5 +111,6 @@ echo "==> Done. Next: off-box next build + sync .next artifact, then v2 backfill
 echo "BACKUP=$BACKUP"
 echo "NOTE=no on-box next build"
 echo "NOTE=four-surface: web/APK/IPA WebView inherit; mp same H5"
-echo "NOTE=评分列三位小数; 积分列整数; 未赛=0 (v2 cumulative)"
+echo "NOTE=评分列三位小数; 积分列整数; 未赛=0; 无暂定; 上海自然年赛季"
 echo "NOTE=backfill: CONFIRM_BACKFILL=燕青 WRITE=1 bash $PATCH_DIR/scripts/run-backfill-v2-on-server.sh $ROOT"
+echo "NOTE=annual: bash $PATCH_DIR/scripts/annual-points-reset.sh $ROOT  # Jan 1 00:00 CST"

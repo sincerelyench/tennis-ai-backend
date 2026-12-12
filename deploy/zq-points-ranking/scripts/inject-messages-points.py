@@ -14,20 +14,22 @@ EN_HELP = (
     '"Points are separate from the UTR-style rating (cumulative v2).\\n\\n'
     "Ladder columns: Rank, Name, Points, Rating. Record text sits under the name. "
     "Tap Points/Rating headers to sort (default: Points descending).\\n\\n"
-    "Never played → 0 points (no starting seed). After the opponent confirms a ladder score, "
+    "Never played → 0 (no provisional label). After the opponent confirms a ladder score, "
     "both sides gain non-negative points based on result and rating gap: "
     "beat stronger opponents for large gains; lose to stronger still gains some; "
     "accepting weaker challengers still earns a win floor; farming losses slows gains.\\n"
-    'Points display as integers. Rows below the match-count threshold show Provisional."'
+    "Season: Asia/Shanghai calendar year — totals reset at Jan 1 00:00; only that year's "
+    'confirmed public matches count. Points display as integers."'
 )
 
 ZH_HELP = (
     '"积分与等级分（UTR 风格评分）分开累计（v2 累计型）。\\n\\n'
     "排行榜四列：排名、名字、积分、评分。战绩文案在名字下方。"
     "点「积分」「评分」列头排序（默认按积分降序）。\\n\\n"
-    "没打过比赛积分为 0（无起分）。对方确认且计入排行的比分后，双方按强弱与胜负获得非负积分："
+    "没打过比赛积分为 0（无「暂定」标识）。对方确认且计入排行的比分后，双方按强弱与胜负获得非负积分："
     "战胜强手涨得多；输给强手也有一定分；接低手挑战获胜仍有底分；狂输则涨得慢。\\n"
-    '积分展示为整数。场次未达门槛的行标注「暂定」。"'
+    "赛季：按 Asia/Shanghai 自然年，每年 1 月 1 日 00:00 清零重算，只计当年已确认公开赛。"
+    '积分展示为整数。"'
 )
 
 EN_KEYS = f"""      // {MARK}
@@ -59,32 +61,29 @@ COL_KEYS_ZH = '      colRank: "排名",\n      colName: "名字",\n'
 
 
 def upgrade_help(src: str) -> str:
-    """Replace Elo MVP help bodies with v2 copy when present."""
-    src = re.sub(
-        r'(pointsHelpBody:\s*\n\s*)"[^"]*Starting points come from self-level[^"]*"',
-        r"\1" + EN_HELP,
-        src,
-        count=1,
-    )
-    src = re.sub(
-        r'(pointsHelpBody:\s*\n\s*)"[^"]*初始积分按自评[^"]*"',
-        r"\1" + ZH_HELP,
-        src,
-        count=1,
-    )
-    # Also catch if already on one line
-    src = re.sub(
-        r'pointsHelpBody:\s*"[^"]*Starting points come from self-level[^"]*"',
-        "pointsHelpBody:\n        " + EN_HELP,
-        src,
-        count=1,
-    )
-    src = re.sub(
-        r'pointsHelpBody:\s*"[^"]*初始积分按自评[^"]*"',
-        "pointsHelpBody:\n        " + ZH_HELP,
-        src,
-        count=1,
-    )
+    """Replace Elo / old v2 help bodies with current copy (no 暂定; annual season)."""
+    patterns_en = [
+        r'(pointsHelpBody:\s*\n\s*)"[^"]*(?:Starting points come from self-level|Provisional|Never played)[^"]*"',
+        r'pointsHelpBody:\s*"[^"]*(?:Starting points come from self-level|Provisional)[^"]*"',
+    ]
+    patterns_zh = [
+        r'(pointsHelpBody:\s*\n\s*)"[^"]*(?:初始积分按自评|暂定|没打过比赛积分)[^"]*"',
+        r'pointsHelpBody:\s*"[^"]*(?:初始积分按自评|暂定)[^"]*"',
+    ]
+    for pat in patterns_en:
+        if re.search(pat, src):
+            if pat.startswith("(pointsHelpBody"):
+                src = re.sub(pat, r"\1" + EN_HELP, src, count=1)
+            else:
+                src = re.sub(pat, "pointsHelpBody:\n        " + EN_HELP, src, count=1)
+            break
+    for pat in patterns_zh:
+        if re.search(pat, src):
+            if pat.startswith("(pointsHelpBody"):
+                src = re.sub(pat, r"\1" + ZH_HELP, src, count=1)
+            else:
+                src = re.sub(pat, "pointsHelpBody:\n        " + ZH_HELP, src, count=1)
+            break
     return src
 
 

@@ -13,6 +13,7 @@ import {
   listPublicLadderDisplayForPlayers,
 } from "@/lib/match-scores";
 import { pointsFieldsForPlayer } from "@/lib/apply-ladder-points";
+import { pointsSeasonYear } from "@/lib/ladder-points";
 
 export async function OPTIONS(request: Request) {
   return preflight(request);
@@ -120,9 +121,11 @@ export async function GET(request: Request) {
     rankDelta: number | null;
     ratingDelta: number | null;
     points: number;
+    /** Always false — 暂定 removed. */
     pointsProvisional: boolean;
     pointsMatchCount: number;
     pointsThreshold: number;
+    pointsSeasonYear: number;
   };
 
   let rows: OutRow[] = ratingRows.map((r) => {
@@ -153,9 +156,10 @@ export async function GET(request: Request) {
       rankDelta: r.rankDelta ?? null,
       ratingDelta: r.ratingDelta ?? null,
       points: pf.points,
-      pointsProvisional: pf.pointsProvisional,
+      pointsProvisional: false,
       pointsMatchCount: pf.pointsMatchCount,
-      pointsThreshold: pf.pointsThreshold,
+      pointsThreshold: 0,
+      pointsSeasonYear: pf.pointsSeasonYear,
     };
   });
 
@@ -175,6 +179,7 @@ export async function GET(request: Request) {
     count: rows.length,
     empty: rows.length === 0,
     confirmedMatches: matches.length,
+    pointsSeasonYear: pointsSeasonYear(new Date()),
     rows,
     self: session
       ? {
