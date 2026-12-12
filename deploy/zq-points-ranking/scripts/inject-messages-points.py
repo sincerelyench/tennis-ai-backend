@@ -14,7 +14,7 @@ EN_HELP = (
     '"Points are separate from the UTR-style rating (cumulative v2).\\n\\n'
     "Ladder columns: Rank, Name, Points, Rating. Record text sits under the name. "
     "Tap Points/Rating headers to sort (default: Points descending).\\n\\n"
-    "Never played → 0 (no provisional label). After the opponent confirms a ladder score, "
+    "Never played → 0. After the opponent confirms a ladder score, "
     "both sides gain non-negative points based on result and rating gap: "
     "beat stronger opponents for large gains; lose to stronger still gains some; "
     "accepting weaker challengers still earns a win floor; farming losses slows gains.\\n"
@@ -26,7 +26,7 @@ ZH_HELP = (
     '"积分与等级分（UTR 风格评分）分开累计（v2 累计型）。\\n\\n'
     "排行榜四列：排名、名字、积分、评分。战绩文案在名字下方。"
     "点「积分」「评分」列头排序（默认按积分降序）。\\n\\n"
-    "没打过比赛积分为 0（无「暂定」标识）。对方确认且计入排行的比分后，双方按强弱与胜负获得非负积分："
+    "没打过比赛积分为 0。对方确认且计入排行的比分后，双方按强弱与胜负获得非负积分："
     "战胜强手涨得多；输给强手也有一定分；接低手挑战获胜仍有底分；狂输则涨得慢。\\n"
     "赛季：按 Asia/Shanghai 自然年，每年 1 月 1 日 00:00 清零重算，只计当年已确认公开赛。"
     '积分展示为整数。"'
