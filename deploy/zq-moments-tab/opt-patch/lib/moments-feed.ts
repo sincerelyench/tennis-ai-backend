@@ -1,6 +1,7 @@
 /**
- * ZQ-203 「瞬间」: build a mixed feed of match summaries + highlight clips
- * from existing confirmed public city scores. No new content invented.
+ * ZQ-203 「动态」: mixed feed of ALL match summaries + match videos
+ * (highlight / post-match clips via highlightUrl) from confirmed public
+ * city scores. No new content invented.
  */
 import type { LadderFormat } from "@/lib/local-ladder";
 import { listConfirmedScoresForCity, publicScore, type MatchScore } from "@/lib/match-scores";

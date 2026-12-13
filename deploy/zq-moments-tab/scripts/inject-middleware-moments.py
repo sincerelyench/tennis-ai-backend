@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-ZQ-203: guest-readable 「瞬间」page + API; restore guest 「排行榜」page/API
-(product: 游客可看排行榜 / 瞬间一致). Coach stays gated by SHOW_COACH_TAB redirect.
+ZQ-203: guest-readable 「动态」page + API; restore guest 「排行榜」page/API
+(product: 游客可看排行榜 / 动态一致). Coach stays gated by SHOW_COACH_TAB redirect.
 Surgical / idempotent.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ def ensure_guest_moments_helper(text: str) -> str:
     if f"{MARK}: isGuestMoments" in text:
         return text
     helper = f'''
-/** 访客只读瞬间信息流：只放行 GET / HEAD（{MARK}: isGuestMoments）。 */
+/** 访客只读动态信息流：只放行 GET / HEAD（{MARK}: isGuestMoments）。 */
 function isGuestMoments(pathname: string): boolean {{
   return (
     pathname === "/moments" ||
@@ -55,7 +55,7 @@ def ensure_guest_moments_gate(text: str) -> str:
     if f"{MARK}: moments gate" in text:
         return text
     snippet = f'''
-  // {MARK}: moments gate — guests may open 瞬间 (GET/HEAD only for API)
+  // {MARK}: moments gate — guests may open 动态 (GET/HEAD only for API)
   if (isGuestMoments(pathname) && (request.method === "GET" || request.method === "HEAD")) {{
     return withCors(request, NextResponse.next());
   }}

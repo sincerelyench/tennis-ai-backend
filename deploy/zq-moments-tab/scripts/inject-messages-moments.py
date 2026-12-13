@@ -29,30 +29,31 @@ EN_MOMENTS = '''
 ZH_MOMENTS = '''
     // ''' + MARK + '''
     moments: {
-      title: "瞬间",
+      title: "动态",
       cityLabel: "城市",
       loading: "加载中…",
       loadError: "加载失败",
       retry: "重试",
-      empty: "{city}暂无综述或精彩片段。",
+      empty: "{city}暂无综述或比赛视频。",
       kindSummary: "综述",
-      kindHighlight: "精彩片段",
+      kindHighlight: "比赛视频",
       vs: "{a} 对阵 {b}",
       winner: "胜者 {name}",
-      openClip: "打开片段",
+      openClip: "打开视频",
     },'''
 
 
 def patch_nav(text: str, lang: str) -> str:
-    """Add moments into nav: { ... } blocks."""
-    key = 'moments: "Moments"' if lang == "en" else 'moments: "瞬间"'
-    if "moments:" in text and "nav.moments" not in text:
-        # already may have moments nested; still need nav.moments key
-        pass
-    # Match nav object that has ladder
+    """Add moments into nav: { ... } blocks. ZH user-visible = 动态 (3rd tab)."""
+    # Upgrade legacy 瞬间 → 动态 if already injected
+    if lang == "zh":
+        text = text.replace('moments: "瞬间"', 'moments: "动态"')
+
     def repl(m: re.Match[str]) -> str:
         body = m.group(0)
         if "moments:" in body:
+            if lang == "zh":
+                return body.replace('moments: "瞬间"', 'moments: "动态"')
             return body
         # insert after ladder
         if lang == "en":
@@ -63,7 +64,7 @@ def patch_nav(text: str, lang: str) -> str:
             )
         return body.replace(
             'ladder: "排行榜"',
-            'ladder: "排行榜", moments: "瞬间"',
+            'ladder: "排行榜", moments: "动态"',
             1,
         )
 
@@ -88,9 +89,20 @@ def patch_nav(text: str, lang: str) -> str:
 
 def ensure_moments_block(text: str, lang: str) -> str:
     block = EN_MOMENTS if lang == "en" else ZH_MOMENTS
-    marker = 'title: "Moments"' if lang == "en" else 'title: "瞬间"'
+    marker = 'title: "Moments"' if lang == "en" else 'title: "动态"'
+    # Upgrade legacy Chinese title
+    if lang == "zh":
+        text = text.replace('title: "瞬间"', 'title: "动态"')
+        text = text.replace('kindHighlight: "精彩片段"', 'kindHighlight: "比赛视频"')
+        text = text.replace(
+            'empty: "{city}暂无综述或精彩片段。"',
+            'empty: "{city}暂无综述或比赛视频。"',
+        )
+        text = text.replace('openClip: "打开片段"', 'openClip: "打开视频"')
     if marker in text and "kindHighlight" in text:
-        # Locale-specific block already present
+        return text
+    # Legacy marker still counts as present (will be upgraded above)
+    if lang == "zh" and 'title: "动态"' in text and "kindHighlight" in text:
         return text
     matches = list(re.finditer(r"\n    friends:\s*\{", text))
     if not matches:
@@ -98,7 +110,7 @@ def ensure_moments_block(text: str, lang: str) -> str:
     # en = first friends; zh = last friends (under zh: root)
     idx = matches[0].start() if lang == "en" else matches[-1].start()
     before = text[max(0, idx - 240) : idx]
-    if marker in before:
+    if marker in before or (lang == "zh" and 'title: "动态"' in before):
         return text
     return text[:idx] + "\n" + block + text[idx:]
 

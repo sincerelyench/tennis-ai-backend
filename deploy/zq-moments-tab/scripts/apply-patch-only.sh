@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ZQ-203 「瞬间」底栏 Tab — patch sources only. NEVER next build on prod.
+# ZQ-203 「动态」底栏 Tab（第3个；路由 moments）— patch sources only. NEVER next build on prod.
 set -euo pipefail
 
 ROOT="${1:-${ROOT:-/opt/tennis-ai}}"
@@ -44,6 +44,8 @@ echo "==> Surgical inject app-shell / middleware / i18n"
 python3 "$PATCH_DIR/scripts/inject-app-shell-moments.py" "$ROOT/components/app-shell.tsx"
 python3 "$PATCH_DIR/scripts/inject-middleware-moments.py" "$ROOT/middleware.ts"
 python3 "$PATCH_DIR/scripts/inject-messages-moments.py" "$ROOT/lib/i18n/messages.ts"
+echo "==> Ensure Chinese Tab label is 动态 (3rd)"
+python3 "$PATCH_DIR/scripts/rename-zh-dongtai.py" "$ROOT"
 
 echo "==> Sanity"
 grep -n 'key: "moments"\|nav.moments\|GUEST_OK' "$ROOT/components/app-shell.tsx" | head -20

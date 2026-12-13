@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-ZQ-203: insert bottom-nav 「瞬间」 after 排行榜; guests may open it.
-Surgical / idempotent. Preserves SHOW_COACH_TAB filter.
+ZQ-203: insert bottom-nav 「动态」(3rd tab when coach hidden) after 排行榜.
+Surgical / idempotent. Preserves SHOW_COACH_TAB filter. Route key stays moments.
 """
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ def ensure_guest_ok(text: str) -> str:
             'const GUEST_OK: ReadonlySet<string> = new Set(\n'
             '  SHOW_COACH_TAB ? ["ladder", "coach"] : ["ladder"],\n'
             ");",
-            f'/** Guests: 排行榜 + 瞬间; 教练 only when SHOW_COACH_TAB ({MARK}: GUEST_OK). */\n'
+            f'/** Guests: 排行榜 + 动态; 教练 only when SHOW_COACH_TAB ({MARK}: GUEST_OK). */\n'
             "const GUEST_OK: ReadonlySet<string> = new Set(\n"
             '  SHOW_COACH_TAB\n'
             '    ? (["ladder", "moments", "coach"] as const)\n'
@@ -65,7 +65,7 @@ def ensure_guest_ok(text: str) -> str:
             'const GUEST_OK = new Set(\n'
             '  SHOW_COACH_TAB ? (["ladder", "coach"] as const) : (["ladder"] as const),\n'
             ");",
-            f'/** Guests: 排行榜 + 瞬间; 教练 only when SHOW_COACH_TAB ({MARK}: GUEST_OK). */\n'
+            f'/** Guests: 排行榜 + 动态; 教练 only when SHOW_COACH_TAB ({MARK}: GUEST_OK). */\n'
             "const GUEST_OK = new Set(\n"
             '  SHOW_COACH_TAB\n'
             '    ? (["ladder", "moments", "coach"] as const)\n'
@@ -74,12 +74,12 @@ def ensure_guest_ok(text: str) -> str:
         ),
         (
             'const GUEST_OK = new Set(["ladder", "coach"]);',
-            f'/** Guests: 排行榜 + 瞬间 (+教练 if shown) ({MARK}: GUEST_OK). */\n'
+            f'/** Guests: 排行榜 + 动态 (+教练 if shown) ({MARK}: GUEST_OK). */\n'
             'const GUEST_OK = new Set(["ladder", "moments", "coach"]);',
         ),
         (
             'const GUEST_OK = new Set(["ladder"]);',
-            f'/** Guests: 排行榜 + 瞬间 ({MARK}: GUEST_OK). */\n'
+            f'/** Guests: 排行榜 + 动态 ({MARK}: GUEST_OK). */\n'
             'const GUEST_OK = new Set(["ladder", "moments"]);',
         ),
     ]
@@ -100,10 +100,21 @@ def ensure_guest_ok(text: str) -> str:
 
 
 def ensure_order_comment(text: str) -> str:
+    # Prefer upgrading any prior 瞬间 wording, then set canonical 动态=第3个
+    text = text.replace("约球 · 排行榜 · 瞬间 · 我的", "约球 · 排行榜 · 动态 · 我的")
     old = "Visible order (both hidden): 约球 · 排行榜 · 我的"
-    new = f"Visible order (both hidden): 约球 · 排行榜 · 瞬间 · 我的 ({MARK})"
+    new = (
+        f"Visible order (both hidden): 约球 · 排行榜 · 动态 · 我的 "
+        f"（动态=第3个 Tab；{MARK}）"
+    )
     if old in text:
         return text.replace(old, new)
+    # Also normalize already-patched lines without the 第3个 note
+    text = re.sub(
+        r"Visible order \(both hidden\): 约球 · 排行榜 · 动态 · 我的(?: \(ZQ-203 moments-tab\))?",
+        f"Visible order (both hidden): 约球 · 排行榜 · 动态 · 我的 （动态=第3个 Tab；{MARK}）",
+        text,
+    )
     return text
 
 

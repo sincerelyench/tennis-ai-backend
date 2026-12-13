@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * ZQ-203 「瞬间」信息流：现有比赛综述 + 精彩视频片段混排。
- * 可按城市筛选；每条带双方与成绩。游客可看。
+ * ZQ-203 「动态」信息流（底栏第3个 Tab）：全部比赛综述 + 比赛视频混排。
+ * 可按城市筛选；每条带双方名字与比分。游客可看。
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/components/i18n-provider";

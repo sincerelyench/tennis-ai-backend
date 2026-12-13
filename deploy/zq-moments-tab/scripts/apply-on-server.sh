@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ZQ-203: apply 「瞬间」patch then sync off-box .next (or refuse on-box build).
+# ZQ-203: apply 「动态」(3rd tab) patch then sync off-box .next (or refuse on-box build).
 set -euo pipefail
 
 ROOT="${1:-${ROOT:-/opt/tennis-ai}}"
