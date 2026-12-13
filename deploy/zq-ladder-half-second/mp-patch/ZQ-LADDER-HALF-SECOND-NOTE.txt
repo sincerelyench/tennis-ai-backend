@@ -1,0 +1,7 @@
+ZQ-206 排行榜半秒加载（H5 / WebView）
+
+- API GET /tennis/api/friends/ladder：进程内 60s TTL 缓存；确认比分/积分写入后失效。
+- 打开默认进 /ladder；「我的」迁到 /profile。
+- SSR 已种子时客户端延后 refreshLadder，避免首屏叠冷请求。
+- 不改积分/评分公式；须与「动态」Tab（#196）+ 评分暂定（#193）同一 offbox 树 sync。
+- 小程序 web-view 同源 H5，清缓存后重进即可；无原生 Tab 改动。
