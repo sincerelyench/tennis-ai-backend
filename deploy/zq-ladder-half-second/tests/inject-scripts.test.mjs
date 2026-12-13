@@ -107,6 +107,25 @@ export function confirmScore(id: string) {
     assert.match(fv, /setTimeout/);
   });
 
+  it("inject-defer-ssr-refetch handles refreshCityMatches + ladderSort deps", () => {
+    const fvPath = path.join(root, "components/friends-view-live.tsx");
+    fs.writeFileSync(
+      fvPath,
+      `  useEffect(() => {
+    if (!cityReady) return;
+    void refreshCityMatches();
+    void refreshLadder();
+  }, [format, cityId, cityReady, ladderSort]);
+`,
+    );
+    const out = runPy("inject-defer-ssr-refetch.py", [fvPath]);
+    assert.match(out, /OK deferred/);
+    const fv = fs.readFileSync(fvPath, "utf8");
+    assert.match(fv, /ladderSort/);
+    assert.match(fv, /setTimeout/);
+    assert.doesNotMatch(fv, /void refreshCityMatches/);
+  });
+
   it("inject-invalidate-on-confirm wires cache bust", () => {
     const out = runPy("inject-invalidate-on-confirm.py", [root]);
     assert.match(out, /OK/);

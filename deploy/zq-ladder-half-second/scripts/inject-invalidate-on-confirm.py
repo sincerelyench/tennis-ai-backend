@@ -36,12 +36,12 @@ def inject_match_scores(path: Path) -> None:
             )
 
     # Call after successful confirm paths that already call applyLadderPointsAfterConfirm
+    # NOTE: use normal " quotes in replacement — \" would be written into TS source.
+    inv_line = f'invalidateLadderResponseCache("score-confirm"); // {MARK}\n    '
     patterns = [
         (
             r"(applyLadderPointsAfterConfirm\([^;]+;\s*)",
-            r"\1invalidateLadderResponseCache(\"score-confirm\"); // "
-            + MARK
-            + "\n    ",
+            r"\1" + inv_line,
         ),
     ]
     changed = False
@@ -53,7 +53,7 @@ def inject_match_scores(path: Path) -> None:
             print(f"  injected after applyLadderPointsAfterConfirm x{n}")
 
     # Also after status flips to confirmed without going through that helper name
-    if "invalidateLadderResponseCache(\"score-confirm\")" not in text:
+    if 'invalidateLadderResponseCache("score-confirm")' not in text:
         # Look for common confirm success marker
         m = re.search(
             r"(status:\s*[\"']confirmed[\"'][\s\S]{0,200}?return\s+)",

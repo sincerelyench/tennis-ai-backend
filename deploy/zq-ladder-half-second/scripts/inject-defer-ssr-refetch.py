@@ -8,6 +8,20 @@ from pathlib import Path
 
 MARK = "ZQ-206 defer-ssr-refetch"
 
+DEFER_BODY = (
+    "    if (!cityReady) return;\n"
+    f"    // {MARK}: SSR HTML already has rows — avoid stacking a cold API on first paint.\n"
+    "    const seeded =\n"
+    "      Array.isArray(initialLadderRows) && initialLadderRows.length > 0;\n"
+    "    if (seeded) {\n"
+    "      const t = window.setTimeout(() => {\n"
+    "        void refreshLadder();\n"
+    "      }, 2500);\n"
+    "      return () => window.clearTimeout(t);\n"
+    "    }\n"
+    "    void refreshLadder();\n"
+)
+
 
 def patch(path: Path) -> None:
     text = path.read_text(encoding="utf-8")
@@ -15,34 +29,24 @@ def patch(path: Path) -> None:
         print(f"OK already: {path}")
         return
 
-    # Replace the cityReady → refreshLadder effect. Live (post tab-switch) often:
-    #   useEffect(() => {
-    #     if (!cityReady) return;
-    #     void refreshLadder();
-    #   }, [format, cityId, cityReady]);
-    # Older may still include directoryCount.
+    # Live friends-view may also call refreshCityMatches and depend on ladderSort.
+    # Match: if (!cityReady) return; … void refreshLadder(); … }, [deps]);
     pat = re.compile(
         r"useEffect\(\(\)\s*=>\s*\{\s*"
         r"if\s*\(!cityReady\)\s*return;\s*"
+        r"(?:void\s+refreshCityMatches\(\);\s*)?"
         r"void\s+refreshLadder\(\);\s*"
-        r"\}\s*,\s*\[format,\s*cityId,\s*cityReady(?:,\s*directoryCount)?\]\s*\);",
+        r"\}\s*,\s*\["
+        r"([^\]]+)"
+        r"\]\s*\);",
         re.MULTILINE,
     )
-    repl = (
-        "useEffect(() => {\n"
-        "    if (!cityReady) return;\n"
-        f"    // {MARK}: SSR HTML already has rows — avoid stacking a cold API on first paint.\n"
-        "    const seeded =\n"
-        "      Array.isArray(initialLadderRows) && initialLadderRows.length > 0;\n"
-        "    if (seeded) {\n"
-        "      const t = window.setTimeout(() => {\n"
-        "        void refreshLadder();\n"
-        "      }, 2500);\n"
-        "      return () => window.clearTimeout(t);\n"
-        "    }\n"
-        "    void refreshLadder();\n"
-        "  }, [format, cityId, cityReady]);"
-    )
+
+    def repl(m: re.Match[str]) -> str:
+        deps = m.group(1)
+        # Keep original deps (may include ladderSort / directoryCount).
+        return "useEffect(() => {\n" + DEFER_BODY + f"  }}, [{deps}]);"
+
     new_text, n = pat.subn(repl, text, count=1)
     if n != 1:
         raise SystemExit(
