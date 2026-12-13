@@ -178,14 +178,37 @@ export function matchInPointsSeason(
 }
 
 /**
- * @deprecated 暂定 removed (燕青 2026-12-13). Always returns false.
- * Kept so older call sites compile; UI must not show provisional copy.
+ * 评分（UTR/等级分）暂定门槛：确认公开赛场次 &lt; 此值则标「评分暂定」。
+ * 燕青 2026-12-13：未赛或打得很少需比赛验证；积分列不标暂定。
+ */
+export const RATING_PROVISIONAL_MATCH_THRESHOLD = 3;
+
+/** Confirmed public ladder matches needed before rating drops「评分暂定」. */
+export function ratingProvisionalMatchThreshold(): number {
+  return RATING_PROVISIONAL_MATCH_THRESHOLD;
+}
+
+/**
+ * Rating column provisional when match count is below threshold
+ * (unplayed or few confirmed public matches).
+ */
+export function isRatingProvisional(confirmedPublicMatchCount: number): boolean {
+  const n =
+    typeof confirmedPublicMatchCount === "number" && Number.isFinite(confirmedPublicMatchCount)
+      ? Math.max(0, Math.floor(confirmedPublicMatchCount))
+      : 0;
+  return n < RATING_PROVISIONAL_MATCH_THRESHOLD;
+}
+
+/**
+ * @deprecated Points column never shows「暂定」(燕青). Always 0.
+ * Kept for older call sites; do not use for rating — see ratingProvisionalMatchThreshold.
  */
 export function provisionalMatchThreshold(_selfLevel?: number | null): number {
   return 0;
 }
 
-/** @deprecated Always false — no provisional label. */
+/** @deprecated Points always non-provisional. Use isRatingProvisional for 评分列. */
 export function isPointsProvisional(
   _confirmedMatchCount?: number,
   _selfLevel?: number | null,

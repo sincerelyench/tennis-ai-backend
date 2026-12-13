@@ -90,7 +90,21 @@ export function matchInPointsSeason(isoOrDate, seasonYear, fallback) {
   return pointsSeasonYear(ms) === seasonYear;
 }
 
-/** @deprecated 暂定 removed — always 0 / false. */
+export const RATING_PROVISIONAL_MATCH_THRESHOLD = 3;
+
+export function ratingProvisionalMatchThreshold() {
+  return RATING_PROVISIONAL_MATCH_THRESHOLD;
+}
+
+export function isRatingProvisional(confirmedPublicMatchCount) {
+  const n =
+    typeof confirmedPublicMatchCount === "number" && Number.isFinite(confirmedPublicMatchCount)
+      ? Math.max(0, Math.floor(confirmedPublicMatchCount))
+      : 0;
+  return n < RATING_PROVISIONAL_MATCH_THRESHOLD;
+}
+
+/** @deprecated Points column — always 0. */
 export function provisionalMatchThreshold() {
   return 0;
 }

@@ -13,7 +13,11 @@ import {
   listPublicLadderDisplayForPlayers,
 } from "@/lib/match-scores";
 import { pointsFieldsForPlayer } from "@/lib/apply-ladder-points";
-import { pointsSeasonYear } from "@/lib/ladder-points";
+import {
+  isRatingProvisional,
+  pointsSeasonYear,
+  ratingProvisionalMatchThreshold,
+} from "@/lib/ladder-points";
 
 export async function OPTIONS(request: Request) {
   return preflight(request);
@@ -121,11 +125,15 @@ export async function GET(request: Request) {
     rankDelta: number | null;
     ratingDelta: number | null;
     points: number;
-    /** Always false — 暂定 removed. */
+    /** Always false — 积分列不标暂定. */
     pointsProvisional: boolean;
     pointsMatchCount: number;
     pointsThreshold: number;
     pointsSeasonYear: number;
+    /** 评分列：确认公开赛 &lt; 3 则暂定（需比赛验证）. */
+    ratingProvisional: boolean;
+    ratingMatchCount: number;
+    ratingProvisionalThreshold: number;
   };
 
   let rows: OutRow[] = ratingRows.map((r) => {
@@ -137,6 +145,11 @@ export async function GET(request: Request) {
     };
     const publicPlayed = pub.wins + pub.losses > 0;
     const pf = pointsFieldsForPlayer(r.id, r.ntrp, ratingFmt);
+    // Prefer public W+L; fall back to qualifiedMatches when public record empty but rated.
+    const ratingMatchCount = Math.max(
+      pub.wins + pub.losses,
+      typeof r.qualifiedMatches === "number" ? r.qualifiedMatches : 0,
+    );
     return {
       id: r.id,
       name: r.name,
@@ -160,6 +173,9 @@ export async function GET(request: Request) {
       pointsMatchCount: pf.pointsMatchCount,
       pointsThreshold: 0,
       pointsSeasonYear: pf.pointsSeasonYear,
+      ratingProvisional: isRatingProvisional(ratingMatchCount),
+      ratingMatchCount,
+      ratingProvisionalThreshold: ratingProvisionalMatchThreshold(),
     };
   });
 

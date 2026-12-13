@@ -78,10 +78,15 @@ describe("ladder-points v2 formula", () => {
     assert.equal(mod.roundPoints(12.6), 13);
   });
 
-  it("provisional always off", () => {
+  it("points provisional always off; rating provisional below 3 matches", () => {
     assert.equal(mod.isPointsProvisional(0, 3), false);
     assert.equal(mod.isPointsProvisional(100, 5), false);
     assert.equal(mod.provisionalMatchThreshold(3), 0);
+    assert.equal(mod.ratingProvisionalMatchThreshold(), 3);
+    assert.equal(mod.isRatingProvisional(0), true);
+    assert.equal(mod.isRatingProvisional(2), true);
+    assert.equal(mod.isRatingProvisional(3), false);
+    assert.equal(mod.isRatingProvisional(10), false);
   });
 
   it("points season year uses Asia/Shanghai boundaries", () => {
@@ -158,7 +163,7 @@ describe("inject scripts smoke", () => {
     const file = join(dir, "messages.ts");
     writeFileSync(
       file,
-      `export const messages = {\n  en: {\n    friends: {\n      singles: "Singles",\n      doubles: "Doubles",\n    },\n  },\n  zh: {\n    friends: {\n      singles: "单打",\n      doubles: "双打",\n    },\n  },\n};\n`,
+      `export const messages = {\n  en: {\n    friends: {\n      singles: "Singles",\n      seedOnly: "评分未经比赛证明",\n      doubles: "Doubles",\n    },\n  },\n  zh: {\n    friends: {\n      singles: "单打",\n      seedOnly: "评分未经比赛证明",\n      doubles: "双打",\n    },\n  },\n};\n`,
     );
     const r = spawnSync("python3", [join(KIT, "scripts/inject-messages-points.py"), file], {
       encoding: "utf8",
@@ -169,6 +174,8 @@ describe("inject scripts smoke", () => {
     assert.match(out, /metricPoints: "积分"/);
     assert.match(out, /colRank: "排名"/);
     assert.match(out, /pointsProvisional: "暂定"/);
+    assert.match(out, /评分暂定 · 需比赛验证/);
+    assert.doesNotMatch(out, /评分未经比赛证明/);
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -311,8 +318,10 @@ function LadderRowView({
     assert.match(out, /const ratingLabel = row\.rating\.toFixed\(3\)/);
     assert.doesNotMatch(out, /data-ladder-metric-toggle/);
     assert.doesNotMatch(out, /data-ladder-points-provisional/);
-    assert.doesNotMatch(out, /data-ladder-unproven-note/);
     assert.doesNotMatch(out, /provisionalNote/);
+    assert.match(out, /data-ladder-rating-provisional/);
+    assert.match(out, /ratingProvisionalNote/);
+    assert.match(out, /data-ladder-unproven-note/);
     rmSync(dir, { recursive: true, force: true });
   });
 

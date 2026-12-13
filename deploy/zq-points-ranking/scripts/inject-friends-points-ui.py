@@ -442,29 +442,70 @@ POINTS_LABEL_LEGACY = (
 )
 
 
+RATING_PROVISIONAL_HELPERS = """  const ratingMatchCount =
+    typeof (row as { ratingMatchCount?: number }).ratingMatchCount === "number"
+      ? (row as { ratingMatchCount: number }).ratingMatchCount
+      : typeof (row as { qualifiedMatches?: number }).qualifiedMatches === "number"
+        ? (row as { qualifiedMatches: number }).qualifiedMatches
+        : (row.wins ?? 0) + (row.losses ?? 0);
+  const ratingProvisional =
+    typeof (row as { ratingProvisional?: boolean }).ratingProvisional === "boolean"
+      ? (row as { ratingProvisional: boolean }).ratingProvisional
+      : ratingMatchCount < 3;
+  const ratingProvisionalNote = t("friends.seedOnly");
+"""
+
+
 def inject_helpers(src: str) -> str:
-    """Ensure pointsLabel + ratingLabel helpers exist in LadderRowView (no 暂定)."""
-    dual_helpers = f"""  // Plain numeric rating; no provisional / unproven captions (燕青).
-  // {MARK_B} dual columns: always show points + rating; 积分整数 / 评分 3dp
+    """Ensure pointsLabel + ratingLabel + 评分暂定 helpers in LadderRowView."""
+    dual_helpers = f"""  // 积分整数 / 评分 3dp；评分场次不足标「评分暂定」（积分列不标暂定）
+  // {MARK_B} dual columns: always show points + rating
   const pointsValue =
     typeof (row as {{ points?: number }}).points === "number"
       ? (row as {{ points: number }}).points
       : null;
 {POINTS_LABEL_INT}  const ratingLabel = row.rating.toFixed(3);
-"""
+{RATING_PROVISIONAL_HELPERS}"""
 
+    # Already has full helpers (incl. rating provisional)
     if (
         "pointsLabel" in src
         and "const ratingLabel = row.rating.toFixed(3)" in src
-        and "provisionalNote" not in src
-        and "pointsProvisional" not in src.split("function LadderRowView")[-1][:800]
+        and "ratingProvisionalNote" in src
+        and "data-ladder-points-provisional" not in src
     ):
+        return src
+
+    # Upgrade plain dual helpers → add rating provisional
+    if (
+        "pointsLabel" in src
+        and "const ratingLabel = row.rating.toFixed(3)" in src
+        and "ratingProvisionalNote" not in src
+    ):
+        # Insert after ratingLabel line
+        src = re.sub(
+            r"(  const ratingLabel = row\.rating\.toFixed\(3\);\n)",
+            r"\1" + RATING_PROVISIONAL_HELPERS,
+            src,
+            count=1,
+        )
+        # Drop leftover points-only provisional helpers if any
+        src = re.sub(
+            r"\n\s*const pointsProvisional = \(row as \{ pointsProvisional\?: boolean \}\)\.pointsProvisional === true;\n",
+            "\n",
+            src,
+        )
+        src = re.sub(
+            r'\n\s*const provisionalNote = t\("friends\.pointsProvisional"\);\n',
+            "\n",
+            src,
+        )
         return src
 
     v1_label = re.compile(
         r"  // Plain numeric rating[^\n]*\n"
         r"(?:  // ZQ-200[^\n]*\n)?"
-        r"  const pointsValue =[\s\S]*?(?:const provisionalNote = t\(\"friends\.pointsProvisional\"\);\n|const ratingLabel = row\.rating\.toFixed\([13]\);\n)",
+        r"  const pointsValue =[\s\S]*?(?:const provisionalNote = t\(\"friends\.pointsProvisional\"\);\n|const ratingProvisionalNote = t\(\"friends\.seedOnly\"\);\n|const ratingLabel = row\.rating\.toFixed\([13]\);\n)",
     )
     if v1_label.search(src):
         return v1_label.sub(dual_helpers, src, count=1)
@@ -546,9 +587,8 @@ def upgrade_points_integer_display(src: str) -> str:
     return src
 
 
-def strip_provisional_ui(src: str) -> str:
-    """Remove 暂定 / 评分未经比赛证明 captions from ladder rows + detail."""
-    # Points provisional caption block
+def strip_points_provisional_ui(src: str) -> str:
+    """Remove 积分列「暂定」only — 评分列暂定保留（燕青 2026-12-13 分列规则）."""
     src = re.sub(
         r"\n\s*\{pointsProvisional \? \(\s*"
         r"<p[\s\S]*?data-ladder-points-provisional=\"true\"[\s\S]*?</p>\s*"
@@ -556,22 +596,6 @@ def strip_provisional_ui(src: str) -> str:
         "",
         src,
     )
-    # Rating unproven caption under score
-    src = re.sub(
-        r"\n\s*\{unplayed \? \(\s*"
-        r"<p[\s\S]*?data-ladder-unproven-note=\"true\"[\s\S]*?</p>\s*"
-        r"\) : null\}",
-        "",
-        src,
-    )
-    src = re.sub(
-        r"\n\s*\{unplayed \? \(\s*"
-        r"<p[\s\S]*?data-ladder-untested-hint=\"true\"[\s\S]*?</p>\s*"
-        r"\) : null\}",
-        "",
-        src,
-    )
-    # Attrs / helpers
     src = re.sub(
         r'\n\s*data-ladder-points-provisional=\{pointsProvisional \? "true" : "false"\}',
         "",
@@ -587,19 +611,6 @@ def strip_provisional_ui(src: str) -> str:
         "\n",
         src,
     )
-    # Simplify aria-label that appended unproven note
-    src = src.replace(
-        "aria-label={unplayed ? `${ratingLabel} · ${unprovenNote}` : ratingLabel}",
-        "aria-label={ratingLabel}",
-    )
-    # Detail sheet seedOnly / provisional paragraphs (best-effort)
-    src = re.sub(
-        r"\n\s*\{!ladderDetail\.played \? \(\s*"
-        r"<p[\s\S]{0,200}?t\(\"friends\.seedOnly\"\)[\s\S]{0,80}?</p>\s*"
-        r"\) : null\}",
-        "",
-        src,
-    )
     src = re.sub(
         r"\n\s*\{ladderDetail\.pointsProvisional \? \(\s*"
         r"<p[\s\S]{0,200}?pointsProvisional[\s\S]{0,80}?</p>\s*"
@@ -607,6 +618,111 @@ def strip_provisional_ui(src: str) -> str:
         "",
         src,
     )
+    return src
+
+
+RATING_CAPTION_BLOCK = """
+        {ratingProvisional ? (
+          <p
+            className="max-w-[4.5rem] text-right text-[10px] font-normal leading-snug text-muted-foreground"
+            data-ladder-unproven-note="true"
+            data-ladder-rating-provisional="true"
+          >
+            {ratingProvisionalNote}
+          </p>
+        ) : null}
+"""
+
+
+def ensure_rating_provisional_ui(src: str) -> str:
+    """Ensure 评分列 shows「评分暂定 · 需比赛验证」when ratingProvisional."""
+    src = inject_helpers(src)
+
+    # Upgrade dual-col rating block attrs + caption
+    if 'data-ladder-rating-col="true"' in src:
+        # Use ratingProvisional for block/untested flags when helpers exist
+        src = src.replace(
+            'data-ladder-rating-block={unplayed ? "unproven" : "tested"}',
+            'data-ladder-rating-block={ratingProvisional ? "unproven" : "tested"}',
+        )
+        src = src.replace(
+            'data-ladder-untested={unplayed ? "true" : "false"}',
+            'data-ladder-untested={ratingProvisional ? "true" : "false"}',
+        )
+        src = src.replace(
+            "data-ladder-projected={!unplayed && row.projected ? \"true\" : \"false\"}",
+            'data-ladder-projected={!ratingProvisional && row.projected ? "true" : "false"}',
+        )
+        src = src.replace(
+            "aria-label={ratingLabel}",
+            "aria-label={ratingProvisional ? `${ratingLabel} · ${ratingProvisionalNote}` : ratingLabel}",
+        )
+        src = src.replace(
+            "aria-label={unplayed ? `${ratingLabel} · ${unprovenNote}` : ratingLabel}",
+            "aria-label={ratingProvisional ? `${ratingLabel} · ${ratingProvisionalNote}` : ratingLabel}",
+        )
+        # Replace old unplayed-only caption with ratingProvisional caption
+        src = re.sub(
+            r"\n\s*\{unplayed \? \(\s*"
+            r"<p[\s\S]*?data-ladder-unproven-note=\"true\"[\s\S]*?</p>\s*"
+            r"\) : null\}",
+            RATING_CAPTION_BLOCK,
+            src,
+        )
+        src = re.sub(
+            r"\n\s*\{unplayed \? \(\s*"
+            r"<p[\s\S]*?data-ladder-untested-hint=\"true\"[\s\S]*?</p>\s*"
+            r"\) : null\}",
+            RATING_CAPTION_BLOCK,
+            src,
+        )
+        if 'data-ladder-rating-provisional="true"' not in src:
+            # Insert caption after rating <p>...</p> inside rating col
+            m = re.search(
+                r'(data-ladder-rating-col="true"[\s\S]*?'
+                r'data-ladder-rating-display=\{ratingLabel\}[\s\S]*?</p>)',
+                src,
+            )
+            if not m:
+                # try simpler: after rating display paragraph closing
+                m = re.search(
+                    r'(data-ladder-rating=\{row\.rating\}[\s\S]*?</p>)',
+                    src,
+                )
+            if m:
+                insert_at = m.end()
+                src = src[:insert_at] + RATING_CAPTION_BLOCK + src[insert_at:]
+            else:
+                raise SystemExit(
+                    "inject-friends-points-ui: cannot insert rating provisional caption"
+                )
+
+    # Detail sheet: show seedOnly when rating provisional / unplayed
+    if "ladderDetail" in src and 't("friends.seedOnly")' not in src.split("ladderDetail")[-1][:2500]:
+        # best-effort: after detail rating display
+        detail_cap = (
+            '\n            {(ladderDetail as { ratingProvisional?: boolean }).ratingProvisional || '
+            "!ladderDetail.played ? (\n"
+            '              <p className="text-xs text-muted-foreground" data-ladder-detail-rating-provisional="true">\n'
+            '                {t("friends.seedOnly")}\n'
+            "              </p>\n"
+            "            ) : null}"
+        )
+        # Only add once near detail rating toFixed
+        if "ladderDetail.rating.toFixed(3)" in src and "data-ladder-detail-rating-provisional" not in src:
+            src = src.replace(
+                "ladderDetail.rating.toFixed(3)",
+                "ladderDetail.rating.toFixed(3)",
+                1,
+            )
+            # Insert after first occurrence of toFixed(3) closing tag nearby — soft
+            src = re.sub(
+                r"(ladderDetail\.rating\.toFixed\(3\)\}</[pPspanSPAN]+>)",
+                r"\1" + detail_cap,
+                src,
+                count=1,
+            )
+
     return src
 
 def inject_dual_columns_in_row(src: str) -> str:
@@ -650,18 +766,27 @@ def _replace_rating_with_dual(src: str) -> str:
       <div
         className="flex w-[4.5rem] shrink-0 flex-col items-end gap-0.5"
         data-ladder-rating-col="true"
-        data-ladder-rating-block={{unplayed ? "unproven" : "tested"}}
+        data-ladder-rating-block={{ratingProvisional ? "unproven" : "tested"}}
       >
         <p
           className="text-sm font-bold tabular-nums text-foreground"
           data-ladder-rating={{row.rating}}
           data-ladder-rating-display={{ratingLabel}}
-          data-ladder-untested={{unplayed ? "true" : "false"}}
-          data-ladder-projected={{!unplayed && row.projected ? "true" : "false"}}
-          aria-label={{ratingLabel}}
+          data-ladder-untested={{ratingProvisional ? "true" : "false"}}
+          data-ladder-projected={{!ratingProvisional && row.projected ? "true" : "false"}}
+          aria-label={{ratingProvisional ? `${{ratingLabel}} · ${{ratingProvisionalNote}}` : ratingLabel}}
         >
           {{ratingLabel}}
         </p>
+        {{ratingProvisional ? (
+          <p
+            className="max-w-[4.5rem] text-right text-[10px] font-normal leading-snug text-muted-foreground"
+            data-ladder-unproven-note="true"
+            data-ladder-rating-provisional="true"
+          >
+            {{ratingProvisionalNote}}
+          </p>
+        ) : null}}
       </div>
 """
     # Prefer inserting before `{selfRow ? (`
@@ -698,9 +823,11 @@ def main() -> int:
     out = move_challenge_under_name(out)
     out = upgrade_rating_three_decimals(out)
     out = upgrade_points_integer_display(out)
-    out = strip_provisional_ui(out)
+    out = strip_points_provisional_ui(out)
+    out = ensure_rating_provisional_ui(out)
 
-    # Final cleanup: no metric toggle; four cols; 评分 3dp; 积分整数; 无暂定
+    # Final cleanup: no metric toggle; four cols; 评分 3dp; 积分整数;
+    # 积分无暂定；评分场次不足有暂定
     if 'data-ladder-metric-toggle="true"' in out:
         raise SystemExit("inject-friends-points-ui: metric toggle still present")
     if 'data-ladder-four-cols="true"' not in out:
@@ -719,8 +846,12 @@ def main() -> int:
         raise SystemExit("inject-friends-points-ui: leftover points toFixed(1)")
     if "data-ladder-points-provisional" in out:
         raise SystemExit("inject-friends-points-ui: provisional points UI still present")
-    if "data-ladder-unproven-note" in out or "provisionalNote" in out:
-        raise SystemExit("inject-friends-points-ui: unproven/provisional caption still present")
+    if "provisionalNote" in out:
+        raise SystemExit("inject-friends-points-ui: leftover points provisionalNote")
+    if 'data-ladder-rating-provisional="true"' not in out:
+        raise SystemExit("inject-friends-points-ui: rating provisional caption missing")
+    if "ratingProvisionalNote" not in out:
+        raise SystemExit("inject-friends-points-ui: ratingProvisionalNote helper missing")
     # Trailing column challenge button (h-9 primary) must be gone
     if re.search(
         r'data-ladder-challenge=\{row\.id\}[\s\S]{0,200}?className="h-9 shrink-0 rounded-lg bg-primary',

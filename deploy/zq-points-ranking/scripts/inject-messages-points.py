@@ -60,8 +60,38 @@ COL_KEYS_EN = '      colRank: "Rank",\n      colName: "Name",\n'
 COL_KEYS_ZH = '      colRank: "排名",\n      colName: "名字",\n'
 
 
+def upgrade_seed_only(src: str) -> str:
+    """评分暂定文案（积分列不使用）— 燕青：评分暂定 · 需比赛验证."""
+    replacements = [
+        (
+            'seedOnly: "Rating not yet proven by matches"',
+            'seedOnly: "Rating provisional · needs match proof"',
+        ),
+        (
+            'seedOnly: "Not yet tested by matches"',
+            'seedOnly: "Rating provisional · needs match proof"',
+        ),
+        (
+            'seedOnly: "评分未经比赛证明"',
+            'seedOnly: "评分暂定 · 需比赛验证"',
+        ),
+        (
+            'seedOnly: "尚未经过比赛考验"',
+            'seedOnly: "评分暂定 · 需比赛验证"',
+        ),
+        (
+            'seedOnly: "尚未经比赛考验"',
+            'seedOnly: "评分暂定 · 需比赛验证"',
+        ),
+    ]
+    for old, new in replacements:
+        if old in src:
+            src = src.replace(old, new)
+    return src
+
+
 def upgrade_help(src: str) -> str:
-    """Replace Elo / old v2 help bodies with current copy (no 暂定; annual season)."""
+    """Replace Elo / old v2 help bodies with current copy (points: no 暂定; annual season)."""
     patterns_en = [
         r'(pointsHelpBody:\s*\n\s*)"[^"]*(?:Starting points come from self-level|Provisional|Never played)[^"]*"',
         r'pointsHelpBody:\s*"[^"]*(?:Starting points come from self-level|Provisional)[^"]*"',
@@ -115,6 +145,10 @@ def main() -> int:
     out = inject_locale(src, '      singles: "Singles",\n', EN_KEYS)
     out = inject_locale(out, '      singles: "单打",\n', ZH_KEYS)
     out = upgrade_help(out)
+    out = upgrade_seed_only(out)
+    if "评分暂定 · 需比赛验证" not in out and 'seedOnly:' in out:
+        # Soft warn via stdout; apply still succeeds if locale keys differ
+        print("WARN: zh seedOnly may not have been upgraded", file=sys.stderr)
     if out != src:
         path.write_text(out, encoding="utf-8")
         print(f"patched {path}")
