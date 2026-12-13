@@ -443,14 +443,14 @@ POINTS_LABEL_LEGACY = (
 
 
 RATING_PROVISIONAL_HELPERS = """  const ratingMatchCount =
-    typeof (row as { ratingMatchCount?: number }).ratingMatchCount === "number"
-      ? (row as { ratingMatchCount: number }).ratingMatchCount
-      : typeof (row as { qualifiedMatches?: number }).qualifiedMatches === "number"
-        ? (row as { qualifiedMatches: number }).qualifiedMatches
+    typeof (row as unknown as { ratingMatchCount?: number }).ratingMatchCount === "number"
+      ? (row as unknown as { ratingMatchCount: number }).ratingMatchCount
+      : typeof (row as unknown as { qualifiedMatches?: number }).qualifiedMatches === "number"
+        ? (row as unknown as { qualifiedMatches: number }).qualifiedMatches
         : (row.wins ?? 0) + (row.losses ?? 0);
   const ratingProvisional =
-    typeof (row as { ratingProvisional?: boolean }).ratingProvisional === "boolean"
-      ? (row as { ratingProvisional: boolean }).ratingProvisional
+    typeof (row as unknown as { ratingProvisional?: boolean }).ratingProvisional === "boolean"
+      ? (row as unknown as { ratingProvisional: boolean }).ratingProvisional
       : ratingMatchCount < 3;
   const ratingProvisionalNote = t("friends.seedOnly");
 """
