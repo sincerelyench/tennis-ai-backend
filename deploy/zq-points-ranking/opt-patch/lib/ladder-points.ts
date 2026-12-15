@@ -1,15 +1,20 @@
 /**
- * ZQ-200f · 排行榜「积分」v2（累计型）
+ * ZQ-200f / ZQ-208 · 排行榜「积分」v2（累计型 + 赢球追赶）
  *
- * Product (燕青 2026-12-11):
+ * Product (燕青 2026-12-11 / 2026-12-15):
  * - Unplayed → 0 (no Elo-style 1400 seed)
  * - Cumulative: match gains are always ≥ 0
  * - Lose to stronger → some points; beat stronger → much more
+ * - Beat high-points opponent → large catch-up so winner approaches their magnitude
  * - Beat weaker → still a floor (encourage accepting challenges)
+ * - Loss gains clearly smaller than win gains
  * - Lose a lot → gains dampen (anti farm-by-losing)
  *
- * Strength signal = UTR-style published rating R (评分列); this module does not
- * change rating math. See store: internal/zq-points-v2-formula.md
+ * Strength signals:
+ * - UTR-style published rating R (评分列) for underdog / loss scale
+ * - Season points S for win catch-up (积分列); this module does not change rating math
+ *
+ * See store: internal/zq-points-v2-formula.md · internal/zq-points-win-weight.md
  */
 
 export const POINTS_VERSION = 2;
@@ -18,14 +23,20 @@ export const POINTS_VERSION = 2;
 export const GAP_SCALE = 0.45;
 
 /** Win floor — even beating a much weaker player (accept challenge). */
-export const WIN_BASE = 24;
-/** Win extra when opponent is stronger (max ≈ WIN_UPSET). */
-export const WIN_UPSET = 56;
+export const WIN_BASE = 18;
+/** Win extra when opponent is stronger by rating (max ≈ WIN_UPSET). */
+export const WIN_UPSET = 40;
+/**
+ * Win catch-up vs opponent's season points:
+ * WIN_CATCHUP * max(0, S_opp − S_self).
+ * Beating a ~100-pt leader from 0 ≈ +65 toward their magnitude.
+ */
+export const WIN_CATCHUP = 0.65;
 
-/** Loss raw scale when facing stronger opposition. */
-export const LOSS_BASE = 16;
+/** Loss raw scale when facing stronger opposition (kept << win). */
+export const LOSS_BASE = 6;
 /** Loss extra per positive rating gap (opp − self). */
-export const LOSS_GAP = 12;
+export const LOSS_GAP = 4;
 
 /** Consecutive-loss dampener: 1 / (1 + λ n). */
 export const LOSS_STREAK_LAMBDA = 0.4;
@@ -41,12 +52,20 @@ export type MatchGainOpts = {
   careerWins?: number;
   /** Career losses before this match. */
   careerLosses?: number;
+  /** Own season points before this match (win catch-up). */
+  selfPoints?: number;
+  /** Opponent season points before this match (win catch-up). */
+  oppPoints?: number;
 };
 
 function sigmoid(x: number): number {
   if (x > 20) return 1;
   if (x < -20) return 0;
   return 1 / (1 + Math.exp(-x));
+}
+
+function finitePoints(x: unknown): number {
+  return typeof x === "number" && Number.isFinite(x) ? Math.max(0, x) : 0;
 }
 
 /** g = R_opp − R_self (positive ⇒ opponent stronger). */
@@ -77,16 +96,19 @@ export function matchGain(
 ): number {
   const u = underdogFactor(selfRating, oppRating);
   const gap = strengthGap(selfRating, oppRating);
+  const selfPts = finitePoints(opts.selfPoints);
+  const oppPts = finitePoints(opts.oppPoints);
 
   if (result === "win") {
-    return Math.max(0, Math.round(WIN_BASE + WIN_UPSET * u));
+    const catchup = WIN_CATCHUP * Math.max(0, oppPts - selfPts);
+    return Math.max(0, Math.round(WIN_BASE + WIN_UPSET * u + catchup));
   }
 
   if (result === "draw") {
     return Math.max(0, Math.round((WIN_BASE + LOSS_BASE * u) / 2));
   }
 
-  // loss
+  // loss — rating-based only; do NOT scale with opponent points
   let raw = LOSS_BASE * u + LOSS_GAP * Math.max(0, gap);
   const streak = Math.min(
     LOSS_STREAK_CAP,
@@ -201,24 +223,26 @@ export function isRatingProvisional(confirmedPublicMatchCount: number): boolean 
 }
 
 /**
- * @deprecated Points column never shows「暂定」(燕青). Always 0.
- * Kept for older call sites; do not use for rating — see ratingProvisionalMatchThreshold.
+ * @deprecated Points column never provisional (燕青 2026-12-13).
+ * Always returns 0 so callers that still pass a threshold get “never provisional”.
  */
-export function provisionalMatchThreshold(_selfLevel?: number | null): number {
+export function provisionalMatchThreshold(_legacy?: number): number {
   return 0;
 }
 
-/** @deprecated Points always non-provisional. Use isRatingProvisional for 评分列. */
+/** @deprecated Points column — always false. */
 export function isPointsProvisional(
-  _confirmedMatchCount?: number,
-  _selfLevel?: number | null,
+  _matchCount?: number,
+  _threshold?: number,
 ): boolean {
   return false;
 }
 
-/** Map set winner to E_actual for side A. Draw → 0.5. */
-export function actualForSideA(winner: "A" | "B" | "draw" | null | undefined): MatchActual {
+/** Map score.winner to side-A actual (1=A win, 0=B win, 0.5=draw). */
+export function actualForSideA(winner: string | null | undefined): MatchActual {
   if (winner === "A") return 1;
   if (winner === "B") return 0;
   return 0.5;
 }
+
+void DEFAULT_SELF_LEVEL;

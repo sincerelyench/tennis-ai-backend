@@ -148,12 +148,14 @@ function careerState() {
   return { wins: 0, losses: 0, streak: 0, points: 0 };
 }
 
-function applyOne(state, selfR, oppR, won) {
+function applyOne(state, selfR, oppR, won, oppPoints = 0) {
   const result = won ? "win" : "loss";
   const gain = matchGain(selfR, oppR, result, {
     recentLossStreak: state.streak,
     careerWins: state.wins,
     careerLosses: state.losses,
+    selfPoints: state.points,
+    oppPoints,
   });
   state.points = roundPoints(state.points + gain);
   if (won) {
@@ -234,22 +236,29 @@ function main() {
     const stB = ensure(b);
     let dA;
     let dB;
+    const ptsA = stA.points;
+    const ptsB = stB.points;
     if (actualA === 0.5) {
       dA = matchGain(ra, rb, "draw", {
         recentLossStreak: stA.streak,
         careerWins: stA.wins,
         careerLosses: stA.losses,
+        selfPoints: ptsA,
+        oppPoints: ptsB,
       });
       dB = matchGain(rb, ra, "draw", {
         recentLossStreak: stB.streak,
         careerWins: stB.wins,
         careerLosses: stB.losses,
+        selfPoints: ptsB,
+        oppPoints: ptsA,
       });
       stA.points = roundPoints(stA.points + dA);
       stB.points = roundPoints(stB.points + dB);
     } else {
-      dA = applyOne(stA, ra, rb, wonA);
-      dB = applyOne(stB, rb, ra, !wonA);
+      // Snapshot pre-match points so B does not see A's already-applied gain.
+      dA = applyOne(stA, ra, rb, wonA, ptsB);
+      dB = applyOne(stB, rb, ra, !wonA, ptsA);
     }
     log.push({
       id: s.id,

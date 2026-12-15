@@ -16,13 +16,14 @@ const KIT = join(__dirname, "..");
 const POINTS_TS = join(KIT, "opt-patch/lib/ladder-points.ts");
 
 describe("ladder-points v2 formula", () => {
-  it("TS source marks POINTS_VERSION = 2 and cumulative constants", () => {
+  it("TS source marks POINTS_VERSION = 2 and win-weight constants", () => {
     const ts = readFileSync(POINTS_TS, "utf8");
     assert.match(ts, /POINTS_VERSION = 2/);
-    assert.match(ts, /WIN_BASE = 24/);
-    assert.match(ts, /WIN_UPSET = 56/);
-    assert.match(ts, /LOSS_BASE = 16/);
-    assert.match(ts, /LOSS_GAP = 12/);
+    assert.match(ts, /WIN_BASE = 18/);
+    assert.match(ts, /WIN_UPSET = 40/);
+    assert.match(ts, /WIN_CATCHUP = 0\.65/);
+    assert.match(ts, /LOSS_BASE = 6/);
+    assert.match(ts, /LOSS_GAP = 4/);
     assert.doesNotMatch(ts, /POINTS_K = 32/);
   });
 
@@ -44,6 +45,30 @@ describe("ladder-points v2 formula", () => {
     assert.ok(win > loss * 1.5, `win ${win} should greatly exceed loss ${loss}`);
   });
 
+  it("beat high-points opponent catch-up approaches their magnitude", () => {
+    const fromZero = mod.matchGain(7.5, 6.7, "win", {
+      selfPoints: 0,
+      oppPoints: 100,
+    });
+    // ~ WIN_BASE + small upset + 0.65*100 ≈ 80+
+    assert.ok(fromZero >= 70, `expected large catch-up, got ${fromZero}`);
+    assert.ok(fromZero <= 110, `should stay near opponent magnitude, got ${fromZero}`);
+    const alreadyClose = mod.matchGain(7.5, 6.7, "win", {
+      selfPoints: 90,
+      oppPoints: 100,
+    });
+    assert.ok(
+      alreadyClose < fromZero,
+      `close catch-up ${alreadyClose} should be < from-zero ${fromZero}`,
+    );
+  });
+
+  it("win vs high-points leader ≫ loss to same leader", () => {
+    const win = mod.matchGain(5.0, 6.7, "win", { selfPoints: 0, oppPoints: 100 });
+    const loss = mod.matchGain(5.0, 6.7, "loss", { selfPoints: 0, oppPoints: 100 });
+    assert.ok(win > loss * 4, `win ${win} should dwarf loss ${loss}`);
+  });
+
   it("win vs weaker still has positive floor (accept challenge)", () => {
     const d = mod.matchGain(5.0, 3.2, "win");
     assert.ok(d >= mod.WIN_BASE - 1, `expected ~WIN_BASE, got ${d}`);
@@ -59,7 +84,7 @@ describe("ladder-points v2 formula", () => {
     pts += mod.matchGain(4.0, 4.2, "win");
     pts += mod.matchGain(4.0, 3.8, "win");
     pts += mod.matchGain(4.0, 4.5, "loss");
-    assert.ok(pts > 30, `expected cumulative rise, got ${pts}`);
+    assert.ok(pts > 20, `expected cumulative rise, got ${pts}`);
   });
 
   it("farming losses dampens gains (streak)", () => {

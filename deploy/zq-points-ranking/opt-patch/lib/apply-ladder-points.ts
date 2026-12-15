@@ -200,12 +200,23 @@ export function applyLadderPointsAfterConfirm(score: MatchScore): PointsApplyRes
   const histB = playerMatchesBefore(bId, format, score.id, beforeTime, seasonYear);
   const optsA = careerAndStreak(histA);
   const optsB = careerAndStreak(histB);
+  // Season points before this match — win catch-up uses max(0, opp − self).
+  const pointsBeforeA = roundPoints(peekUserPoints(aId) ?? 0);
+  const pointsBeforeB = roundPoints(peekUserPoints(bId) ?? 0);
 
   const deltaA = roundPoints(
-    matchGain(ratingA, ratingB, resultFromActual(actualA), optsA),
+    matchGain(ratingA, ratingB, resultFromActual(actualA), {
+      ...optsA,
+      selfPoints: pointsBeforeA,
+      oppPoints: pointsBeforeB,
+    }),
   );
   const deltaB = roundPoints(
-    matchGain(ratingB, ratingA, resultFromActual((1 - actualA) as MatchActual), optsB),
+    matchGain(ratingB, ratingA, resultFromActual((1 - actualA) as MatchActual), {
+      ...optsB,
+      selfPoints: pointsBeforeB,
+      oppPoints: pointsBeforeA,
+    }),
   );
 
   const pointsA = applyUserPointsDelta(aId, deltaA, levelA);

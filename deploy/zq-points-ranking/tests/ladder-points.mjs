@@ -1,10 +1,11 @@
 /** JS twin of opt-patch/lib/ladder-points.ts for node:test (keep in sync). */
 export const POINTS_VERSION = 2;
 export const GAP_SCALE = 0.45;
-export const WIN_BASE = 24;
-export const WIN_UPSET = 56;
-export const LOSS_BASE = 16;
-export const LOSS_GAP = 12;
+export const WIN_BASE = 18;
+export const WIN_UPSET = 40;
+export const WIN_CATCHUP = 0.65;
+export const LOSS_BASE = 6;
+export const LOSS_GAP = 4;
 export const LOSS_STREAK_LAMBDA = 0.4;
 export const LOSS_STREAK_CAP = 8;
 
@@ -12,6 +13,10 @@ function sigmoid(x) {
   if (x > 20) return 1;
   if (x < -20) return 0;
   return 1 / (1 + Math.exp(-x));
+}
+
+function finitePoints(x) {
+  return typeof x === "number" && Number.isFinite(x) ? Math.max(0, x) : 0;
 }
 
 export function strengthGap(selfRating, oppRating) {
@@ -31,9 +36,12 @@ export function resultFromActual(actual) {
 export function matchGain(selfRating, oppRating, result, opts = {}) {
   const u = underdogFactor(selfRating, oppRating);
   const gap = strengthGap(selfRating, oppRating);
+  const selfPts = finitePoints(opts.selfPoints);
+  const oppPts = finitePoints(opts.oppPoints);
 
   if (result === "win") {
-    return Math.max(0, Math.round(WIN_BASE + WIN_UPSET * u));
+    const catchup = WIN_CATCHUP * Math.max(0, oppPts - selfPts);
+    return Math.max(0, Math.round(WIN_BASE + WIN_UPSET * u + catchup));
   }
   if (result === "draw") {
     return Math.max(0, Math.round((WIN_BASE + LOSS_BASE * u) / 2));
