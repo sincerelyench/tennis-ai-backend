@@ -1,13 +1,21 @@
 """Frame-level tests for the map overlay. They do not download models or run ffmpeg."""
 
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
-from pipeline.map_render import MapRenderer, _project
+from pipeline.map_render import MapRenderer, _caption_lines, _project
 
 
 class MapRenderTest(unittest.TestCase):
+    @patch("pipeline.map_render._font")
+    def test_caption_balances_trailing_stop(self, font):
+        font.return_value.getlength.return_value = 32
+        text = "双方底线横向跑动多，建议加强左右快速回位与宽落点防守练习。"
+        self.assertEqual(_caption_lines(text), ["双方底线横向跑动多，", "建议加强左右快速回位与宽落点防守练习。"])
+        self.assertEqual(_caption_lines("回位及时。"), ["回位及时。"])
+
     def test_virtual_cameras(self):
         # Elevation changes the perspective view, never the projected landing point.
         self.assertLess(_project(1, 0, 3)[1], _project(1, 0, 0)[1])

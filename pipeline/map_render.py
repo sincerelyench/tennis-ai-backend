@@ -253,24 +253,38 @@ def _card(img, card, x, y, opacity=1.0):
         cv.addWeighted(card, opacity, dst, 1 - opacity, 0, dst=dst)
 
 
+def _caption_lines(text, width=899):
+    """Balance two rows, preferring a nearby clause boundary over a mid-word split."""
+    font = _font(32)
+    offsets = [0.0]
+    for ch in text:
+        offsets.append(offsets[-1] + (_latin(32) if ch.isascii() else font).getlength(ch))
+    if offsets[-1] <= width:
+        return [text]
+    closing = "，。！？、：；）》」”…,.:;!?)]"
+    ellipsis = font.getlength("…")
+    for end in range(len(text), 0, -1):
+        suffix = "" if end == len(text) else "…"
+        length = offsets[end] + (ellipsis if suffix else 0)
+        if length > width * 2:
+            continue
+        choices = []
+        for i in range(1, end):
+            if max(offsets[i], length - offsets[i]) > width or text[i] in closing + " ":
+                continue
+            penalty = 0 if text[i - 1] in closing + " " else width * .35
+            choices.append((abs(length - 2 * offsets[i]) + penalty, i))
+        if choices:
+            _, mid = min(choices)
+            return [text[:mid].rstrip(), text[mid:end].rstrip() + suffix]
+    return ["…"]
+
+
 def _caption(summary, ai):
     text = " ".join(summary.split())
     if not text:
         return None
-    # Fit the Chinese captions in two lines, including any full-width punctuation.
-    font = _font(32)
-    rows = [""]
-    line_width = 0.0
-    for ch in text[:100]:
-        ch_width = (_latin(32) if ch.isascii() else font).getlength(ch)
-        if line_width + ch_width > 899:
-            if len(rows) == 2:
-                rows[-1] = rows[-1][:-1] + "…"
-                break
-            rows.append("")
-            line_width = 0.0
-        rows[-1] += ch
-        line_width += ch_width
+    rows = _caption_lines(text[:100])
     height = 80 if len(rows) == 1 else 118
     img = np.full((height, 1100, 3), _INK, np.uint8)
     cv.rectangle(img, (0, 0), (7, height), _LIME, -1)
