@@ -2,18 +2,23 @@
 """
 ZQ-210 · Ladder column headers toggle asc/desc for 积分 and 评分.
 
-Live (BUILD qBr3lIQJ… / ZQ-208+209): clicking 积分 or 评分 only switches the
-active metric; order is always descending (↓). Same-column second click is a
-no-op — Yanqing:「应按分数从高到低或从低到高排整表」.
+Live (BUILD tuOG1M5… / #204 applied): toggle exists, but optimistic re-sort ran in
+useEffect → header flips to 积分 ↓/↑ one paint before rows reorder. From 评分→积分
+the table can briefly show rating order under a points header (0 above 102).
+Yanqing:「点积分后并没有按积分好好排」.
 
-Fix (friends-view.tsx only for UI):
+Also: default is already 积分 ↓, so first click goes to ↑ (zeros on top) — easy to
+misread as unsorted unless rows flip before paint and stay monotonic.
+
+Fix (friends-view.tsx):
   1) ladderSortDir state ("asc"|"desc", default desc)
-  2) Same-column click toggles dir; cross-column click selects metric + resets desc
-  3) Header shows ↑ / ↓; aria-sort ascending|descending
-  4) refreshLadder sends order=ladderSortDir
-  5) Optimistic local re-sort respects ladderSortDir (upgrades ZQ-209/207)
+  2) Same-column click toggles dir; cross-column → metric + desc
+  3) Header ↑/↓; aria-sort; order=ladderSortDir on fetch
+  4) sortLadderRowsByMetric helper + **sync reorder inside onClick**
+  5) **useLayoutEffect** optimistic (before paint) — upgrades useEffect version
+  6) Tie-break: secondary rating, then name (stable among equal points)
 
-Idempotent. Does not change points formula, moments tab, or rating provisional.
+Idempotent / upgrade-safe. Does not change points formula, moments, provisional.
 """
 from __future__ import annotations
 
@@ -23,18 +28,69 @@ from pathlib import Path
 
 MARK = "ZQ-210 sort-direction"
 MARK_DIR = "ZQ-210 ladderSortDir"
+MARK_HELPER = "ZQ-210 sortLadderRowsByMetric"
 MARK_OPTIMISTIC = "ZQ-210 optimistic-sort-direction"
 MARK_OPTIMISTIC_LEGACY_209 = "ZQ-209 optimistic-column-sort"
 MARK_OPTIMISTIC_LEGACY_207 = "ZQ-207 optimistic-column-sort"
+MARK_SYNC = "ZQ-210 sync-onclick-sort"
 
 DIR_STATE = f"""  // {MARK_DIR}: asc|desc toggle on column header click (default desc)
   const [ladderSortDir, setLadderSortDir] = useState<"asc" | "desc">("desc");
 """
 
+HELPER = f"""
+  // {MARK_HELPER}: pure sort used by onClick (sync) + layout effect
+  function sortLadderRowsByMetric<T extends {{ name?: string; points?: number; rating?: number }}>(
+    rows: T[],
+    metric: "points" | "rating",
+    dir: "asc" | "desc",
+  ): T[] {{
+    if (!Array.isArray(rows) || rows.length === 0) return rows;
+    const dirMul = dir === "asc" ? 1 : -1;
+    const pts = (r: T) => Number(r.points) || 0;
+    const rat = (r: T) => Number(r.rating) || 0;
+    return rows
+      .slice()
+      .sort((a, b) => {{
+        if (metric === "points") {{
+          const dp = dirMul * (pts(a) - pts(b));
+          if (dp !== 0) return dp;
+          const dr = dirMul * (rat(a) - rat(b));
+          if (dr !== 0) return dr;
+          return String(a.name || "").localeCompare(String(b.name || ""));
+        }}
+        const dr = dirMul * (rat(a) - rat(b));
+        if (dr !== 0) return dr;
+        const dp = dirMul * (pts(a) - pts(b));
+        if (dp !== 0) return dp;
+        return String(a.name || "").localeCompare(String(b.name || ""));
+      }})
+      .map((r, i) => ({{
+        ...r,
+        rank: i + 1,
+        rankDelta: null,
+        ratingDelta: null,
+      }}));
+  }}
+"""
+
+
+def ensure_useref_import(src: str) -> str:
+    m = re.search(r'import\s*\{([^}]+)\}\s*from\s*["\']react["\']', src)
+    if not m:
+        raise SystemExit("inject-fix-sort-direction-ui: react import not found")
+    names = m.group(1)
+    add = []
+    if "useRef" not in names:
+        add.append("useRef")
+    if "useLayoutEffect" not in names:
+        add.append("useLayoutEffect")
+    if not add:
+        return src
+    return src[: m.end(1)] + ", " + ", ".join(add) + src[m.end(1) :]
+
 
 def ensure_dir_state(src: str) -> str:
-    if "const [ladderSortDir, setLadderSortDir]" in src and MARK_DIR in src:
-        return src
     if "const [ladderSortDir, setLadderSortDir]" in src:
         return src
     m = re.search(
@@ -49,11 +105,36 @@ def ensure_dir_state(src: str) -> str:
     return src[: m.end()] + DIR_STATE + src[m.end() :]
 
 
+def ensure_helper(src: str) -> str:
+    if MARK_HELPER in src and "function sortLadderRowsByMetric" in src:
+        return src
+    # Remove older helper if partial
+    src = re.sub(
+        r"\n  // ZQ-210 sortLadderRowsByMetric:.*?\n  function sortLadderRowsByMetric[\s\S]*?\n  \}\n",
+        "\n",
+        src,
+        count=1,
+    )
+    m = re.search(
+        r"const \[ladderSortDir, setLadderSortDir\] = useState(?:<[^>]+>)?\(\"desc\"\);\n",
+        src,
+    )
+    if not m:
+        raise SystemExit("inject-fix-sort-direction-ui: ladderSortDir missing before helper")
+    return src[: m.end()] + HELPER + src[m.end() :]
+
+
+def detect_setter(src: str) -> str:
+    if re.search(r"const \[ladderRows,\s*setLadderRows\]", src) or "setLadderRows(" in src:
+        return "setLadderRows"
+    if re.search(r"const \[ladder,\s*setLadder\]", src):
+        return "setLadder"
+    return "setLadderRows"
+
+
 def patch_fetch_order(src: str) -> str:
-    """Add order: ladderSortDir next to metric: ladderSort in URLSearchParams."""
     if re.search(r"order:\s*ladderSortDir", src):
         return src
-    # Common shape from ZQ-200b inject
     pat = re.compile(
         r"(const q = new URLSearchParams\(\{\s*"
         r"format,\s*"
@@ -73,7 +154,6 @@ def patch_fetch_order(src: str) -> str:
             + m.group(2)
             + src[m.end() :]
         )
-    # Fallback: metric: ladderSort alone inside object
     pat2 = re.compile(r"(metric:\s*ladderSort,)(\s*)")
     m2 = pat2.search(src)
     if not m2:
@@ -89,64 +169,114 @@ def patch_fetch_order(src: str) -> str:
     )
 
 
-POINTS_ONCLICK = (
-    "onClick={() => {\n"
-    f"              // {MARK}: same column toggles asc/desc; switch resets to desc\n"
-    '              if (ladderSort === "points") {\n'
-    '                setLadderSortDir((d) => (d === "desc" ? "asc" : "desc"));\n'
-    "              } else {\n"
-    '                setLadderSort("points");\n'
-    '                setLadderSortDir("desc");\n'
-    "              }\n"
-    "            }}"
-)
-
-RATING_ONCLICK = (
-    "onClick={() => {\n"
-    f"              // {MARK}: same column toggles asc/desc; switch resets to desc\n"
-    '              if (ladderSort === "rating") {\n'
-    '                setLadderSortDir((d) => (d === "desc" ? "asc" : "desc"));\n'
-    "              } else {\n"
-    '                setLadderSort("rating");\n'
-    '                setLadderSortDir("desc");\n'
-    "              }\n"
-    "            }}"
-)
+def points_onclick(setter: str) -> str:
+    return (
+        "onClick={() => {\n"
+        f"              // {MARK_SYNC}: compute next dir, sync-reorder before paint\n"
+        '              const nextDir =\n'
+        '                ladderSort === "points"\n'
+        '                  ? ladderSortDir === "desc"\n'
+        '                    ? "asc"\n'
+        '                    : "desc"\n'
+        '                  : "desc";\n'
+        '              if (ladderSort !== "points") setLadderSort("points");\n'
+        "              setLadderSortDir(nextDir);\n"
+        f"              {setter}((prev) =>\n"
+        '                sortLadderRowsByMetric(prev as never[], "points", nextDir) as typeof prev,\n'
+        "              );\n"
+        "            }}"
+    )
 
 
-def patch_points_header(src: str) -> str:
-    # Replace simple setLadderSort("points") on the points button
+def rating_onclick(setter: str) -> str:
+    return (
+        "onClick={() => {\n"
+        f"              // {MARK_SYNC}: compute next dir, sync-reorder before paint\n"
+        '              const nextDir =\n'
+        '                ladderSort === "rating"\n'
+        '                  ? ladderSortDir === "desc"\n'
+        '                    ? "asc"\n'
+        '                    : "desc"\n'
+        '                  : "desc";\n'
+        '              if (ladderSort !== "rating") setLadderSort("rating");\n'
+        "              setLadderSortDir(nextDir);\n"
+        f"              {setter}((prev) =>\n"
+        '                sortLadderRowsByMetric(prev as never[], "rating", nextDir) as typeof prev,\n'
+        "              );\n"
+        "            }}"
+    )
+
+
+def patch_points_header(src: str, setter: str) -> str:
+    # Replace any existing points onClick (simple or prior ZQ-210) unless already sync
+    if MARK_SYNC in src and 'sortLadderRowsByMetric(prev as never[], "points"' in src:
+        # attrs only
+        src = re.sub(
+            r'aria-sort=\{ladderSort === "points" \? "descending" : "none"\}',
+            'aria-sort={ladderSort === "points" ? (ladderSortDir === "asc" ? "ascending" : "descending") : "none"}',
+            src,
+            count=1,
+        )
+        src = re.sub(
+            r'(\{t\("friends\.metricPoints"\)\})\{ladderSort === "points" \? " ↓" : ""\}',
+            r'\1{ladderSort === "points" ? (ladderSortDir === "asc" ? " ↑" : " ↓") : ""}',
+            src,
+            count=1,
+        )
+        if re.search(r'data-ladder-sort="points"\s*\n\s*data-ladder-sort-dir=', src) is None:
+            src = src.replace(
+                'data-ladder-sort="points"',
+                'data-ladder-sort="points"\n'
+                '            data-ladder-sort-dir={ladderSort === "points" ? ladderSortDir : undefined}',
+                1,
+            )
+        return src
+
     pat = re.compile(
         r'(data-ladder-sort="points"\s*'
-        r"(?:data-ladder-sort-active=\{ladderSort === \"points\" \? \"true\" : undefined\}\s*)?"
-        r")onClick=\{\(\)\s*=>\s*setLadderSort\(\"points\"\)\}",
+        r"(?:data-ladder-sort-dir=\{[^}]+\}\s*)?"
+        r"(?:data-ladder-sort-active=\{[^}]+\}\s*)?"
+        r")onClick=\{[\s\S]*?\}"
+        r"(?=\s*\n\s*className=)",
         re.MULTILINE,
     )
-    if not pat.search(src):
-        # Already patched?
-        if 'data-ladder-sort="points"' in src and "setLadderSortDir" in src:
-            return src
+    m = pat.search(src)
+    if not m:
+        # try without className lookahead — button may use different attribute order
+        pat2 = re.compile(
+            r'(data-ladder-sort="points"[^\n]*\n(?:\s*[^\n]+\n)*?\s*)onClick=\{[\s\S]*?\}(?=\s*\n\s*className=)',
+            re.MULTILINE,
+        )
+        m = pat2.search(src)
+    if not m:
         raise SystemExit(
             "inject-fix-sort-direction-ui: points header onClick not found"
         )
-    src = pat.sub(r"\1" + POINTS_ONCLICK, src, count=1)
+    src = src[: m.start()] + m.group(1) + points_onclick(setter) + src[m.end() :]
 
-    # aria-sort for points
     src = re.sub(
         r'aria-sort=\{ladderSort === "points" \? "descending" : "none"\}',
         'aria-sort={ladderSort === "points" ? (ladderSortDir === "asc" ? "ascending" : "descending") : "none"}',
         src,
         count=1,
     )
-    # arrow
+    src = re.sub(
+        r'aria-sort=\{ladderSort === "points" \? \(ladderSortDir === "asc" \? "ascending" : "descending"\) : "none"\}',
+        'aria-sort={ladderSort === "points" ? (ladderSortDir === "asc" ? "ascending" : "descending") : "none"}',
+        src,
+        count=1,
+    )
+    # arrow — handle both old and already-patched
     src = re.sub(
         r'(\{t\("friends\.metricPoints"\)\})\{ladderSort === "points" \? " ↓" : ""\}',
         r'\1{ladderSort === "points" ? (ladderSortDir === "asc" ? " ↑" : " ↓") : ""}',
         src,
         count=1,
     )
-    # active attr + optional dir attr after data-ladder-sort="points"
-    if "data-ladder-sort-dir=" not in src.split('data-ladder-sort="points"', 1)[-1][:400]:
+    # dir attr
+    if re.search(
+        r'data-ladder-sort="points"\s*\n\s*data-ladder-sort-dir=', src
+    ) is None:
         src = src.replace(
             'data-ladder-sort="points"',
             'data-ladder-sort="points"\n'
@@ -156,20 +286,46 @@ def patch_points_header(src: str) -> str:
     return src
 
 
-def patch_rating_header(src: str) -> str:
+def patch_rating_header(src: str, setter: str) -> str:
+    if MARK_SYNC in src and 'sortLadderRowsByMetric(prev as never[], "rating"' in src:
+        src = re.sub(
+            r'aria-sort=\{ladderSort === "rating" \? "descending" : "none"\}',
+            'aria-sort={ladderSort === "rating" ? (ladderSortDir === "asc" ? "ascending" : "descending") : "none"}',
+            src,
+            count=1,
+        )
+        src = re.sub(
+            r'(\{t\("friends\.metricRating"\)\})\{ladderSort === "rating" \? " ↓" : ""\}',
+            r'\1{ladderSort === "rating" ? (ladderSortDir === "asc" ? " ↑" : " ↓") : ""}',
+            src,
+            count=1,
+        )
+        rating_idx = src.find('data-ladder-sort="rating"')
+        if rating_idx >= 0:
+            window = src[rating_idx : rating_idx + 500]
+            if "data-ladder-sort-dir=" not in window:
+                src = (
+                    src[:rating_idx]
+                    + 'data-ladder-sort="rating"\n'
+                    '            data-ladder-sort-dir={ladderSort === "rating" ? ladderSortDir : undefined}'
+                    + src[rating_idx + len('data-ladder-sort="rating"') :]
+                )
+        return src
+
     pat = re.compile(
         r'(data-ladder-sort="rating"\s*'
-        r"(?:data-ladder-sort-active=\{ladderSort === \"rating\" \? \"true\" : undefined\}\s*)?"
-        r")onClick=\{\(\)\s*=>\s*setLadderSort\(\"rating\"\)\}",
+        r"(?:data-ladder-sort-dir=\{[^}]+\}\s*)?"
+        r"(?:data-ladder-sort-active=\{[^}]+\}\s*)?"
+        r")onClick=\{[\s\S]*?\}"
+        r"(?=\s*\n\s*className=)",
         re.MULTILINE,
     )
-    if not pat.search(src):
-        if 'data-ladder-sort="rating"' in src and "setLadderSortDir" in src:
-            return src
+    m = pat.search(src)
+    if not m:
         raise SystemExit(
             "inject-fix-sort-direction-ui: rating header onClick not found"
         )
-    src = pat.sub(r"\1" + RATING_ONCLICK, src, count=1)
+    src = src[: m.start()] + m.group(1) + rating_onclick(setter) + src[m.end() :]
 
     src = re.sub(
         r'aria-sort=\{ladderSort === "rating" \? "descending" : "none"\}',
@@ -183,7 +339,6 @@ def patch_rating_header(src: str) -> str:
         src,
         count=1,
     )
-    # Avoid double-injecting dir attr on points when searching rating block
     rating_idx = src.find('data-ladder-sort="rating"')
     if rating_idx >= 0:
         window = src[rating_idx : rating_idx + 500]
@@ -197,63 +352,47 @@ def patch_rating_header(src: str) -> str:
     return src
 
 
-def detect_setter(src: str) -> str:
-    if re.search(r"const \[ladderRows,\s*setLadderRows\]", src) or "setLadderRows(" in src:
-        return "setLadderRows"
-    if re.search(r"const \[ladder,\s*setLadder\]", src):
-        return "setLadder"
-    return "setLadderRows"
-
-
 def optimistic_effect(setter: str) -> str:
     return f"""
-  // {MARK_OPTIMISTIC}: re-sort whole table immediately on metric/dir change
-  useEffect(() => {{
-    {setter}((prev) => {{
-      if (!Array.isArray(prev) || prev.length === 0) return prev;
-      const pts = (r: {{ points?: number }} | Record<string, unknown>) =>
-        Number((r as {{ points?: number }}).points) || 0;
-      const dir = ladderSortDir === "asc" ? 1 : -1;
-      const sorted = prev.slice().sort((a, b) => {{
-        if (ladderSort === "points") {{
-          const dp = dir * (pts(a) - pts(b));
-          if (dp !== 0) return dp;
-          return String(a.name || "").localeCompare(String(b.name || ""));
-        }}
-        const dr = dir * ((Number(a.rating) || 0) - (Number(b.rating) || 0));
-        if (dr !== 0) return dr;
-        return String(a.name || "").localeCompare(String(b.name || ""));
-      }});
-      return sorted.map((r, i) => ({{
-        ...r,
-        rank: i + 1,
-        rankDelta: null,
-        ratingDelta: null,
-      }}));
-    }});
+  // {MARK_OPTIMISTIC}: layout effect — reorder before paint when metric/dir change
+  useLayoutEffect(() => {{
+    {setter}((prev) => sortLadderRowsByMetric(prev as never[], ladderSort, ladderSortDir) as typeof prev);
   }}, [ladderSort, ladderSortDir]);
 """
 
 
-def replace_or_inject_optimistic(src: str) -> str:
-    if MARK_OPTIMISTIC in src:
-        return src
-    setter = detect_setter(src)
+def replace_or_inject_optimistic(src: str, setter: str) -> str:
     new_block = optimistic_effect(setter)
 
-    # Replace legacy optimistic effects (ZQ-209 / ZQ-207)
-    for legacy in (MARK_OPTIMISTIC_LEGACY_209, MARK_OPTIMISTIC_LEGACY_207):
+    # Already correct layout-effect form — leave whitespace alone (idempotent)
+    if (
+        MARK_OPTIMISTIC in src
+        and "useLayoutEffect" in src
+        and "sortLadderRowsByMetric(prev" in src
+        and "}, [ladderSort, ladderSortDir]);" in src
+    ):
+        # Still rewrite if stuck on useEffect for this mark
+        opt_idx = src.find(MARK_OPTIMISTIC)
+        window = src[opt_idx : opt_idx + 280]
+        if "useLayoutEffect" in window and "useEffect" not in window.split("useLayoutEffect")[0][-40:]:
+            return src
+
+    # Replace any existing optimistic block (210 useEffect/layout, 209, 207)
+    for legacy in (
+        MARK_OPTIMISTIC,
+        MARK_OPTIMISTIC_LEGACY_209,
+        MARK_OPTIMISTIC_LEGACY_207,
+    ):
         if legacy not in src:
             continue
-        # From legacy mark comment through end of that useEffect
-        start = src.find(f"// {legacy}")
-        if start < 0:
-            start = src.find(legacy)
-            # walk back to comment start
-            line_start = src.rfind("\n", 0, start) + 1
-            start = line_start
-        # find "}, [ladderSort]);" after start
-        end_m = re.search(r"\}, \[ladderSort\]\);", src[start:])
+        # Find start of comment line containing mark
+        idx = src.find(legacy)
+        start = src.rfind("\n", 0, idx) + 1
+        # End: }, [ladderSort, ladderSortDir]); or }, [ladderSort]);
+        end_m = re.search(
+            r"\}, \[ladderSort(?:, ladderSortDir)?\]\);",
+            src[start:],
+        )
         if not end_m:
             raise SystemExit(
                 f"inject-fix-sort-direction-ui: cannot find end of {legacy} effect"
@@ -261,11 +400,10 @@ def replace_or_inject_optimistic(src: str) -> str:
         end = start + end_m.end()
         return src[:start] + new_block.lstrip("\n") + src[end:]
 
-    # No legacy — insert after one-shot refresh effect if present
+    # Insert after one-shot refresh effect
     for anchor in (
         "ZQ-209 one-shot-ssr-defer",
         "ZQ-207 one-shot-ssr-defer",
-        "ZQ-210 one-shot",  # unlikely
     ):
         idx = src.find(anchor)
         if idx < 0:
@@ -276,19 +414,33 @@ def replace_or_inject_optimistic(src: str) -> str:
         end = src.find(";", end) + 1
         return src[:end] + new_block + src[end:]
 
-    # Last resort: after ladderSortDir state
     m = re.search(
         r"const \[ladderSortDir, setLadderSortDir\] = useState(?:<[^>]+>)?\(\"desc\"\);\n",
         src,
     )
     if m:
+        # after helper if present
+        helper_end = src.find("function sortLadderRowsByMetric")
+        if helper_end >= 0:
+            # find closing of helper function at brace depth
+            brace = src.find("{", helper_end)
+            depth = 0
+            i = brace
+            while i < len(src):
+                if src[i] == "{":
+                    depth += 1
+                elif src[i] == "}":
+                    depth -= 1
+                    if depth == 0:
+                        i += 1
+                        break
+                i += 1
+            return src[:i] + "\n" + new_block + src[i:]
         return src[: m.end()] + new_block + src[m.end() :]
     raise SystemExit("inject-fix-sort-direction-ui: cannot place optimistic effect")
 
 
 def patch_effect_deps(src: str) -> str:
-    """Ensure refreshLadder effect deps include ladderSortDir."""
-    # Common dep lists
     replacements = [
         (
             "[format, cityId, cityReady, ladderSort, directoryCount]",
@@ -313,29 +465,37 @@ def main() -> int:
         return 2
     path = Path(sys.argv[1])
     src = path.read_text(encoding="utf-8")
-    if MARK in src and MARK_OPTIMISTIC in src and "ladderSortDir" in src:
-        print(f"OK already applied: {path}")
-        return 0
 
+    setter = detect_setter(src)
+    src = ensure_useref_import(src)
     src = ensure_dir_state(src)
+    src = ensure_helper(src)
     src = patch_fetch_order(src)
-    src = patch_points_header(src)
-    src = patch_rating_header(src)
-    src = replace_or_inject_optimistic(src)
+    src = patch_points_header(src, setter)
+    src = patch_rating_header(src, setter)
+    src = replace_or_inject_optimistic(src, setter)
     src = patch_effect_deps(src)
 
-    # Sanity markers
-    if "ladderSortDir" not in src:
-        raise SystemExit("inject-fix-sort-direction-ui: ladderSortDir missing after inject")
+    # Force useLayoutEffect (upgrade from useEffect optimistic)
+    src = re.sub(
+        r"// ZQ-210 optimistic-sort-direction:.*\n\s*useEffect\(",
+        f"// {MARK_OPTIMISTIC}: layout effect — reorder before paint when metric/dir change\n"
+        "  useLayoutEffect(",
+        src,
+        count=1,
+    )
+
+    if "sortLadderRowsByMetric" not in src:
+        raise SystemExit("inject-fix-sort-direction-ui: helper missing")
+    if MARK_SYNC not in src:
+        raise SystemExit("inject-fix-sort-direction-ui: sync onClick mark missing")
+    if "useLayoutEffect" not in src:
+        raise SystemExit("inject-fix-sort-direction-ui: useLayoutEffect missing")
     if "order: ladderSortDir" not in src:
         raise SystemExit("inject-fix-sort-direction-ui: order param missing")
-    if MARK_OPTIMISTIC not in src:
-        raise SystemExit("inject-fix-sort-direction-ui: optimistic mark missing")
-    if 'data-ladder-sort="points"' not in src or 'data-ladder-sort="rating"' not in src:
-        raise SystemExit("inject-fix-sort-direction-ui: column headers missing")
 
     path.write_text(src, encoding="utf-8")
-    print(f"OK {MARK} UI applied: {path}")
+    print(f"OK {MARK} UI applied (sync+layout): {path}")
     return 0
 
 

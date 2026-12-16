@@ -71,6 +71,18 @@ if ! grep -q 'ZQ-210 optimistic-sort-direction' "$FV"; then
   echo "FAIL: optimistic dir mark missing" >&2
   exit 1
 fi
+if ! grep -q 'ZQ-210 sync-onclick-sort' "$FV"; then
+  echo "FAIL: sync onClick sort missing (paint-race fix)" >&2
+  exit 1
+fi
+if ! grep -q 'useLayoutEffect' "$FV"; then
+  echo "FAIL: useLayoutEffect missing (paint-race fix)" >&2
+  exit 1
+fi
+if ! grep -q 'sortLadderRowsByMetric' "$FV"; then
+  echo "FAIL: sortLadderRowsByMetric helper missing" >&2
+  exit 1
+fi
 if ! grep -q 'parseOrder' "$ROUTE"; then
   echo "FAIL: parseOrder missing in ladder route" >&2
   exit 1

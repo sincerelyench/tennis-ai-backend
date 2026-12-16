@@ -1,19 +1,16 @@
 # ZQ-210 · 排行榜「积分 / 评分」列头升降序
 
-## 现象（现网 2026-12-16，BUILD `qBr3lIQJ…`）
+## 现象
 
-点「积分」或「评分」列头：只会切换当前排序列，**永远降序（↓）**。同一列再点一次无反应——不能从高到低 / 从低到高切换。
-
-复现：游客 `/tennis/ladder`（无锡）→ 积分点两次仍 `88 → 77 → 11`；评分点两次仍 `7.630 → 7.530…`。无 `↑`。
-
-根因：ZQ-200b UI `onClick={() => setLadderSort("points"|"rating")}` 无方向状态；API 仅在 `metric=points` 时固定 `b.points - a.points`；乐观重排（ZQ-209）同样只降序。
+**v1（修前）：** 列头只切换 metric，永远 ↓。  
+**v2（#204 / BUILD `tuOG1M5…` 上线后燕青仍报）：** 升降序已有，但乐观重排在 `useEffect` → 列头先变、行序晚一拍；从「评分」切「积分」时可能短暂出现积分列头下仍是评分序（0 压在 102 上）。默认已是积分 ↓ 时再点变 ↑（顶部全 0）也易被看成「没按积分排」。
 
 ## 本 kit
 
 | 文件 | 作用 |
 |------|------|
-| `scripts/inject-fix-sort-direction-ui.py` | `ladderSortDir`；同列切换升降；异列重置 desc；`order=`；乐观重排跟方向 |
-| `scripts/inject-fix-sort-direction-api.py` | `parseOrder`；积分/评分均按 `order` 排；缓存 key 含 `order` |
+| `scripts/inject-fix-sort-direction-ui.py` | `ladderSortDir`；**onClick 同步重排**；**useLayoutEffect**；`order=`；同列升降 / 异列重置 desc |
+| `scripts/inject-fix-sort-direction-api.py` | `parseOrder`；积分/评分均按 `order` 排；缓存 key + 响应体含 `order` |
 | `scripts/apply-on-server.sh` | 备份 + 双 inject + 共存 sanity |
 
 **不改：** 积分公式（ZQ-208）、评分暂定、动态 Tab、半秒 TTL 时长、ZQ-209 one-shot defer。

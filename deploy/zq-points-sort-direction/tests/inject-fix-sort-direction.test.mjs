@@ -31,6 +31,10 @@ const HEADER = `
             data-ladder-sort="points"
             data-ladder-sort-active={ladderSort === "points" ? "true" : undefined}
             onClick={() => setLadderSort("points")}
+            className={cn(
+              "w-[4.25rem] shrink-0 text-right",
+              ladderSort === "points" ? "text-primary" : "hover:text-foreground",
+            )}
           >
             {t("friends.metricPoints")}{ladderSort === "points" ? " ↓" : ""}
           </button>
@@ -41,6 +45,10 @@ const HEADER = `
             data-ladder-sort="rating"
             data-ladder-sort-active={ladderSort === "rating" ? "true" : undefined}
             onClick={() => setLadderSort("rating")}
+            className={cn(
+              "w-[3.5rem] shrink-0 text-right",
+              ladderSort === "rating" ? "text-primary" : "hover:text-foreground",
+            )}
           >
             {t("friends.metricRating")}{ladderSort === "rating" ? " ↓" : ""}
           </button>
@@ -167,6 +175,7 @@ export async function GET(request: Request) {
   const body = {
     ok: true,
     format: fmt,
+    ratingFormat: fmt,
     metric,
     cityId: cityId || "",
     rows,
@@ -209,7 +218,7 @@ describe("ZQ-210 sort-direction UI inject", () => {
     fs.rmSync(tmp, { recursive: true, force: true });
   });
 
-  it("adds ladderSortDir, toggles, order param, upgrades optimistic", () => {
+  it("adds ladderSortDir, sync onClick, layout effect, order param", () => {
     const fv = path.join(tmp, "friends-view.tsx");
     fs.writeFileSync(fv, fixtureFriendsView(true));
     runPy(UI_SCRIPT, [fv]);
@@ -218,11 +227,12 @@ describe("ZQ-210 sort-direction UI inject", () => {
     assert.match(out, /ZQ-210 ladderSortDir/);
     assert.match(out, /order: ladderSortDir/);
     assert.match(out, /ZQ-210 optimistic-sort-direction/);
+    assert.match(out, /ZQ-210 sync-onclick-sort/);
+    assert.match(out, /sortLadderRowsByMetric/);
+    assert.match(out, /useLayoutEffect/);
     assert.match(out, /ladderSortDir === "asc" \? " ↑"/);
-    assert.match(out, /setLadderSortDir\(\(d\) =>/);
     assert.match(out, /\[ladderSort, ladderSortDir\]/);
     assert.match(out, /ladderSortDir, directoryCount|ladderSort, ladderSortDir/);
-    // legacy mark replaced
     assert.doesNotMatch(out, /ZQ-209 optimistic-column-sort/);
   });
 
@@ -242,7 +252,32 @@ describe("ZQ-210 sort-direction UI inject", () => {
     runPy(UI_SCRIPT, [fv]);
     const out = fs.readFileSync(fv, "utf8");
     assert.match(out, /ZQ-210 optimistic-sort-direction/);
+    assert.match(out, /ZQ-210 sync-onclick-sort/);
     assert.match(out, /order: ladderSortDir/);
+  });
+
+  it("upgrades prior ZQ-210 useEffect optimistic to sync+layout", () => {
+    const fv = path.join(tmp, "friends-view-upgrade.tsx");
+    fs.writeFileSync(fv, fixtureFriendsView(true));
+    runPy(UI_SCRIPT, [fv]);
+    // Simulate older #204 tip: useEffect optimistic + toggle without sync helper
+    let out = fs.readFileSync(fv, "utf8");
+    out = out.replace(
+      /\/\/ ZQ-210 optimistic-sort-direction:[\s\S]*?\}, \[ladderSort, ladderSortDir\]\);/,
+      `// ZQ-210 optimistic-sort-direction: re-sort whole table immediately on metric/dir change
+  useEffect(() => {
+    setLadderRows((prev) => prev);
+  }, [ladderSort, ladderSortDir]);`,
+    );
+    // strip helper + sync marks to force re-inject paths
+    out = out.replace(/\n  \/\/ ZQ-210 sortLadderRowsByMetric:[\s\S]*?\n  \}\n/, "\n");
+    out = out.replace(/ZQ-210 sync-onclick-sort/g, "ZQ-210 old-toggle");
+    fs.writeFileSync(fv, out);
+    runPy(UI_SCRIPT, [fv]);
+    const upgraded = fs.readFileSync(fv, "utf8");
+    assert.match(upgraded, /useLayoutEffect/);
+    assert.match(upgraded, /ZQ-210 sync-onclick-sort/);
+    assert.match(upgraded, /sortLadderRowsByMetric/);
   });
 });
 
@@ -314,40 +349,65 @@ describe("ZQ-210 sort-direction API inject", () => {
 });
 
 describe("ZQ-210 sort comparator unit", () => {
+  function sortRows(rows, metric, dir) {
+    const dirMul = dir === "asc" ? 1 : -1;
+    const pts = (r) => Number(r.points) || 0;
+    const rat = (r) => Number(r.rating) || 0;
+    return rows
+      .slice()
+      .sort((a, b) => {
+        if (metric === "points") {
+          const dp = dirMul * (pts(a) - pts(b));
+          if (dp !== 0) return dp;
+          const dr = dirMul * (rat(a) - rat(b));
+          if (dr !== 0) return dr;
+          return String(a.name || "").localeCompare(String(b.name || ""));
+        }
+        const dr = dirMul * (rat(a) - rat(b));
+        if (dr !== 0) return dr;
+        const dp = dirMul * (pts(a) - pts(b));
+        if (dp !== 0) return dp;
+        return String(a.name || "").localeCompare(String(b.name || ""));
+      });
+  }
+
   it("asc points puts low first; desc high first", () => {
     const rows = [
       { name: "燕青", points: 88, rating: 6.75 },
       { name: "发财", points: 77, rating: 7.63 },
       { name: "Allen", points: 11, rating: 5.28 },
     ];
-    const sort = (dir) => {
-      const dirMul = dir === "asc" ? 1 : -1;
-      return rows
-        .slice()
-        .sort(
-          (a, b) =>
-            dirMul * (a.points - b.points) || a.name.localeCompare(b.name),
-        )
-        .map((r) => r.name);
-    };
-    assert.deepEqual(sort("desc"), ["燕青", "发财", "Allen"]);
-    assert.deepEqual(sort("asc"), ["Allen", "发财", "燕青"]);
+    assert.deepEqual(
+      sortRows(rows, "points", "desc").map((r) => r.name),
+      ["燕青", "发财", "Allen"],
+    );
+    assert.deepEqual(
+      sortRows(rows, "points", "asc").map((r) => r.name),
+      ["Allen", "发财", "燕青"],
+    );
   });
 
   it("asc rating puts low first", () => {
     const rows = [
-      { name: "发财", rating: 7.63 },
-      { name: "燕青", rating: 6.75 },
-      { name: "Allen", rating: 5.28 },
+      { name: "发财", points: 77, rating: 7.63 },
+      { name: "燕青", points: 89, rating: 6.75 },
+      { name: "Allen", points: 11, rating: 5.28 },
     ];
-    const dirMul = 1;
-    const names = rows
-      .slice()
-      .sort(
-        (a, b) =>
-          dirMul * (a.rating - b.rating) || a.name.localeCompare(b.name),
-      )
-      .map((r) => r.name);
-    assert.deepEqual(names, ["Allen", "燕青", "发财"]);
+    assert.deepEqual(
+      sortRows(rows, "rating", "asc").map((r) => r.name),
+      ["Allen", "燕青", "发财"],
+    );
+  });
+
+  it("equal points tie-break by rating in same direction", () => {
+    const rows = [
+      { name: "A", points: 11, rating: 5.28 },
+      { name: "B", points: 11, rating: 6.168 },
+      { name: "C", points: 11, rating: 5.487 },
+    ];
+    assert.deepEqual(
+      sortRows(rows, "points", "desc").map((r) => r.name),
+      ["B", "C", "A"],
+    );
   });
 });

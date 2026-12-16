@@ -159,14 +159,24 @@ def patch_route(path: Path) -> None:
             )
         src = pat_points_only.sub("\n" + SORT_BLOCK + "\n", src, count=1)
 
-    # Include order in response body next to metric
-    if re.search(r"metric,\s*\n\s*order,", src) is None:
-        src = re.sub(
-            r"(metric,)(\s*\n\s*cityId:)",
+    # Include order in response body after metric (may have ratingFormat between)
+    if re.search(r"\border,\s*\n\s*(?:cityId|ratingFormat|count)", src) is None and \
+       re.search(r"metric,\s*\n\s*order,", src) is None:
+        src2, n = re.subn(
+            r"(metric,)(\s*\n\s*(?:ratingFormat:|cityId:))",
             r"\1\n    order,\2",
             src,
             count=1,
         )
+        if n:
+            src = src2
+        else:
+            src = re.sub(
+                r"(metric,)(\s*\n)",
+                r"\1\n    order,\2",
+                src,
+                count=1,
+            )
 
     # Doc comment update
     src = src.replace(
