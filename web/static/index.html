@@ -11,7 +11,7 @@
   }
   * { box-sizing: border-box; }
   html, body { overflow-x: hidden; }
-  body { margin: 0; background: radial-gradient(1000px 500px at 80% -10%, rgba(40,225,255,.12), transparent 60%), var(--bg);
+  body { margin: 0; min-height: 100vh; background: radial-gradient(1000px 500px at 80% -10%, rgba(40,225,255,.12), transparent 60%) no-repeat, var(--bg);
     color: var(--text); font: 15px/1.6 "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif; }
   .wrap { max-width: 980px; margin: 0 auto; padding: 20px 16px 60px; }
   header { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
@@ -106,6 +106,51 @@
   .checks .bar { height: 6px; }
   .hide { display: none !important; }
   .printcover { display: none; }
+  .mode-tabs { display: flex; padding: 4px; background: #0a111a; border: 1px solid var(--line); border-radius: 14px; margin-bottom: 16px; }
+  .mode-tabs button { flex: 1; background: transparent; color: #a4b4c6; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 4px; }
+  .mode-tabs button[aria-selected=false]:hover { color: white; }
+  .mode-tabs [aria-selected=true] { background: linear-gradient(110deg, #193646, #123135); color: var(--cyan); box-shadow: inset 0 0 0 1px #235968; }
+  .mode-tabs button.busy::after { content: ""; height: 6px; width: 6px; border-radius: 50%; background: var(--lime); }
+  .mode-tabs svg, #mapTabPanel .actions svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  #mapTabPanel .card { overflow: hidden; }
+  .map-hero { position: relative; display: grid; grid-template-columns: 1fr 50%; align-items: center; margin: -18px -18px 18px; padding: 0 18px;
+    background: radial-gradient(ellipse at 75% 90%, #104251, transparent 56%), linear-gradient(106deg, #101c29, #0b2433); border-bottom: 1px solid #214051; }
+  .map-lead { padding: 25px 0 25px 10px; }
+  .map-lead h2 { font-size: clamp(22px, 3vw, 29px); margin-bottom: 5px; letter-spacing: 1px; }
+  .map-lead p { text-wrap: balance; color: #bdd0dc; font-size: 14px; margin: 0; max-width: 23em; }
+  .map-hero svg { display: block; width: 100%; }
+  .map-hero small { position: absolute; bottom: 10px; right: 16px; color: #92afc1; font-size: 11px; }
+  .map-file { background: #0a111b; position: relative; padding: 26px 12px; }
+  .map-file input { display: block; opacity: 0; position: absolute; inset: 0; height: 100%; width: 100%; cursor: pointer; }
+  .map-file:focus-within, .map-file.drag { outline: 2px solid var(--cyan); outline-offset: 3px; }
+  .map-file svg { display: block; margin: 0 auto 9px; color: var(--cyan); }
+  .map-file b { margin-bottom: 4px; overflow-wrap: anywhere; }
+  .map-file.has b { color: var(--cyan); }
+  .map-submit { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 18px 0 10px; }
+  .map-submit p { font-size: 13px; margin: 0; color: #b6c8d6; }
+  .map-submit button { flex: none; }
+  #mapTabPanel .hint { line-height: 1.75; color: #98aabc; }
+  #mapTabPanel .actions { margin-top: 16px; }
+  #mapTabPanel .actions a { display: inline-flex; gap: 8px; align-items: center; justify-content: center; text-decoration: none; padding: 11px 18px; border-radius: 10px; font-weight: 600; }
+  #mapTabPanel .ghost { color: #bed0da; }
+  #mapOutput h2 { font-size: 20px; margin: 0; }
+  #mapMeta { font-size: 13px; margin: 3px 0 14px; }
+  #mapMovie { aspect-ratio: auto 16/9; max-height: 65vh; }
+  #mapSummary { margin-top: 15px; border-left: 3px solid var(--lime); padding-left: 12px; }
+  #mapSummary:empty { display: none; }
+  #mapJob .bar i { background: linear-gradient(90deg, var(--cyan), var(--lime)); }
+  #mapMessage { overflow-wrap: anywhere; }
+  #mapJob .prog-msg { gap: 10px; color: #b6c8d6; }
+  @media (max-width: 640px) {
+    .map-hero { grid-template-columns: 1fr; }
+    .map-lead { padding: 18px 0 0; }
+    .map-lead p { max-width: none; }
+    .map-hero svg { max-width: 310px; margin: 0 auto; }
+    .map-hero small { right: 10px; bottom: 5px; }
+    .map-submit { flex-direction: column; align-items: stretch; gap: 12px; margin-top: 12px; }
+    .map-file { padding: 18px 10px; }
+    #mapTabPanel .actions > * { flex: 1 0 auto; }
+  }
   @media print {
     body { background: #fff; color: #111; }
     .card { background: #fff; border-color: #ddd; break-inside: avoid; }
@@ -121,9 +166,99 @@
 <div class="wrap">
   <header>
     <div class="logo"></div>
-    <div><h1>QIDO TENNIS AI 智能测评</h1><small>骨骼识别 + AI 教练报告</small></div>
-    <a href="./" class="noprint">新测评</a>
+    <div><h1>QIDO TENNIS AI 智能测评</h1><small id="modeCaption">骨骼识别 + AI 教练报告</small></div>
+    <a href="./" id="newAssessment" class="noprint">新测评</a>
   </header>
+  <div class="mode-tabs noprint" role="tablist" aria-label="分析模式">
+    <button id="swingTab" type="button" role="tab" aria-selected="true" aria-controls="swingTabPanel">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.3"/><path d="M3 8l9 3 9-3M12 11v4l-5 6m5-6 5 6"/></svg>
+      技术测评
+    </button>
+    <button id="mapTab" type="button" role="tab" aria-selected="false" aria-controls="mapTabPanel" tabindex="-1">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8l10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>
+      3D 小地图
+    </button>
+  </div>
+  <div id="mapTabPanel" class="hide" role="tabpanel" aria-labelledby="mapTab">
+    <section class="card" id="mapCreate">
+      <div class="map-hero">
+        <div class="map-lead">
+          <h2>单打回合复盘</h2>
+          <p>在原视频上叠加 3D 球路和双方跑位，生成后可在线播放或下载 MP4。</p>
+        </div>
+        <svg viewBox="0 0 440 208" aria-hidden="true">
+          <defs>
+            <linearGradient id="courtBlue" x2="0.35" y2="1"><stop stop-color="#104475"/><stop offset="1" stop-color="#297cbb"/></linearGradient>
+            <linearGradient id="rallyLine"><stop stop-color="#edff63" stop-opacity=".12"/><stop offset=".68" stop-color="#edff63"/><stop offset="1" stop-color="#fffdba"/></linearGradient>
+            <radialGradient id="ballLight"><stop stop-color="#eefb52" stop-opacity=".82"/><stop offset="1" stop-color="#eefb52" stop-opacity="0"/></radialGradient>
+            <pattern id="courtNet" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M4 0H0V4" stroke="#709ab8" fill="none" stroke-width=".7"/></pattern>
+          </defs>
+          <g transform="matrix(.96 -.19 .44 .57 22 100)">
+            <rect x="-20" y="-19" width="372" height="191" rx="3" fill="none" stroke="#40b8cd" opacity=".19" stroke-dasharray="3 5"/>
+            <rect x="-11" y="-5" width="354" height="175" rx="3" fill="#072434" stroke="#1b6178"/>
+            <rect x="-11" y="-11" width="354" height="175" rx="3" fill="#0c5261" stroke="#42a8b1"/>
+            <rect width="332" height="153" fill="url(#courtBlue)"/>
+            <path d="M0 19H332V134H0z" fill="#388fc7" opacity=".44"/>
+            <path d="M0 0H332V153H0zM0 19H332M0 134H332M77 19V134M255 19V134M77 76.5H255M0 76.5h5m322 0h5" stroke="#c7ecff" stroke-width="2" fill="none"/>
+            <path d="M28 115L297 39" stroke="#8ad2dc" stroke-width="1.8" stroke-dasharray="5 6" fill="none"/>
+            <path d="M-1 75Q-11 110 11 124M319 94Q338 80 337 56" stroke-width="4" stroke-linecap="round" fill="none" stroke="#64eff7" opacity=".6"/>
+            <path d="M319 94Q338 80 337 56" fill="none" stroke="#ffac68" stroke-width="4"/>
+          </g>
+          <g transform="matrix(.44 .57 0 1 179 65)">
+            <rect width="168" height="23" fill="#0a222f" stroke="#081725" stroke-width="3"/>
+            <rect width="168" height="23" fill="url(#courtNet)"/>
+            <path d="M0 0H168" stroke="#e0f6ff" stroke-width="3"/>
+          </g>
+          <path d="M83 158Q198 -29 324 66q17-28 43-28" fill="none" stroke="url(#rallyLine)" stroke-width="3.3" stroke-linecap="round"/>
+          <ellipse cx="324" cy="66" rx="13" ry="6" fill="none" stroke="#ebff68" stroke-width="2"/>
+          <circle cx="324" cy="66" r="19" fill="url(#ballLight)"/><circle cx="324" cy="66" r="5" fill="#f3ff6e" stroke="white" stroke-width="1.5"/>
+          <g transform="translate(87 166)" stroke="#58f0ff"><ellipse rx="15" ry="7" stroke-width="2" fill="#073744"/><path d="M0 0v-10" stroke-width="4"/><circle cy="-11" r="6" fill="#b9ffff" stroke-width="2.5"/></g>
+          <g transform="translate(370 68)" stroke="#ffac68"><ellipse rx="15" ry="7" stroke-width="2" fill="#412f28"/><path d="M0 0v-10" stroke-width="4"/><circle cy="-11" r="6" fill="#ffe1bf" stroke-width="2.5"/></g>
+        </svg>
+        <small>效果示意</small>
+      </div>
+      <div id="mapForm">
+        <label id="mapDrop" class="drop map-file">
+          <input type="file" id="mapFile" accept="video/*,.mp4,.mov,.webm,.m4v,.mkv,.avi" aria-label="选择单打录像" />
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-6 6 6-6 6 6M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+          <b id="mapFileName">选择或拖入一段对打录像</b>
+          <span id="mapFileInfo">MP4、MOV 等 · 最长 2 分钟 · 最大 500 MB</span>
+        </label>
+        <div class="map-submit">
+          <p>请用固定机位连续拍摄，确保整个球场和两名球员都在画面中。</p>
+          <button type="button" id="mapGo" class="primary" disabled>生成小地图视频</button>
+        </div>
+        <div class="hint">Qwen4-Max 分析一帧球场画面和走位摘要。球路和落点为估算值，网球不清晰时仅显示球员跑位。任务结束后删除原片，持有结果链接的人可查看成片。</div>
+        <div id="mapError" class="err hide" role="alert"></div>
+      </div>
+      <div id="mapJob" class="hide">
+        <h2 id="mapStage">上传中</h2>
+        <div class="bar" id="mapProgress" role="progressbar" aria-labelledby="mapStage" aria-valuemin="0" aria-valuemax="100"><i id="mapBar"></i></div>
+        <div class="prog-msg"><span id="mapMessage" role="status"></span><span id="mapPercent"></span></div>
+        <div id="mapReconnect" class="actions hide">
+          <button id="mapRetry" type="button" class="primary">重新查询</button>
+          <button id="mapRestart" type="button" class="ghost">重新上传</button>
+        </div>
+      </div>
+    </section>
+    <section id="mapOutput" class="card hide">
+      <h2 id="mapTitle">小地图视频</h2>
+      <div id="mapMeta" class="muted"></div>
+      <video id="mapMovie" controls playsinline preload="metadata" aria-label="小地图成片"></video>
+      <div id="mapVideoError" role="alert" class="err hide">浏览器无法播放，请下载 MP4 后观看。</div>
+      <div id="mapSummary"></div>
+      <div class="hint" id="mapNote"></div>
+      <div class="actions">
+        <a id="mapDownload" class="primary" download>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+          下载 MP4
+        </a>
+        <button type="button" class="ghost" id="mapNew">换一段录像</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="swingTabPanel" role="tabpanel" aria-labelledby="swingTab">
   <section id="upload" class="card">
     <h2>上传训练录像</h2>
     <div class="grid2">
@@ -220,13 +355,48 @@
       <button class="ghost" onclick="location.href='./'">再测一次</button>
     </div>
   </div>
+  </div>
 </div>
 
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const fmt = (v, d = 0) => (v === null || v === undefined || Number.isNaN(v) ? "–" : Number(v).toFixed(d));
-let jobId = new URLSearchParams(location.search).get("r");
+const query = new URLSearchParams(location.search);
+const validMapId = (id) => /^[a-f0-9]{24}$/.test(id || "");
+let mapActive = query.has("map");
+let jobId = mapActive ? history.state?.jobId : query.get("r");
+let mapId = mapActive ? query.get("map") : history.state?.mapId;
+if (!/^[a-f0-9]{12}$/.test(jobId || "")) jobId = null;
+if (!validMapId(mapId)) mapId = null;
+
+function saveMode() {
+  // Keep the inactive task available after a reload without putting both IDs in a link.
+  const path = mapActive ? `?map=${mapId || "1"}` : jobId ? `?r=${jobId}` : location.pathname;
+  history.replaceState({jobId, mapId}, "", path);
+}
+
+function selectMode(map, updateURL = true) {
+  mapActive = map;
+  for (const [tab, active] of [["swingTab", !map], ["mapTab", map]]) {
+    $(tab).setAttribute("aria-selected", String(active));
+    $(tab).tabIndex = active ? 0 : -1;
+    $(tab + "Panel").classList.toggle("hide", !active);
+    if (!active) $(tab + "Panel").querySelectorAll("video").forEach((v) => v.pause());
+  }
+  $("newAssessment").classList.toggle("hide", map);
+  $("modeCaption").textContent = map ? "3D 球路 + 双方跑位" : "骨骼识别 + AI 教练报告";
+  document.title = map ? "3D 小地图 · QIDO TENNIS AI" : "QIDO TENNIS AI 智能测评";
+  if (updateURL) saveMode();
+}
+$("mapTab").onclick = () => selectMode(true);
+$("swingTab").onclick = () => selectMode(false);
+document.querySelector(".mode-tabs").onkeydown = (e) => {
+  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+  e.preventDefault();
+  selectMode(e.key === "Home" ? false : e.key === "End" ? true : !mapActive);
+  $(mapActive ? "mapTab" : "swingTab").focus();
+};
 let t0 = Date.now(), timer = null, pollTimer = null, lastRender = "";
 
 function pickFile(input, drop) {
@@ -285,7 +455,7 @@ function submit(form) {
       return;
     }
     jobId = data.job_id;
-    history.replaceState(null, "", `?r=${jobId}`);
+    saveMode();
     $("progBar").style.width = "0%";
     startClock();
     openJob();
@@ -513,6 +683,187 @@ async function loadHome() {
   } catch (_) {}
 }
 
+// Map uploads and polls do not share any timers or state with technique reports.
+let mapFile = null;
+function mapView(view) {
+  $("mapCreate").classList.toggle("hide", view === "output");
+  $("mapOutput").classList.toggle("hide", view !== "output");
+  $("mapForm").classList.toggle("hide", view !== "form");
+  $("mapJob").classList.toggle("hide", view !== "job");
+  $("mapReconnect").classList.add("hide");
+  $("mapTab").classList.toggle("busy", view === "job");
+  $("mapGo").disabled = view !== "form" || !mapFile;
+}
+function mapError(message) {
+  $("mapError").textContent = message;
+  $("mapError").classList.toggle("hide", !message);
+}
+// Read local metadata if possible. Unsupported codecs still go through server validation.
+function checkDuration(file) {
+  const probe = document.createElement("video");
+  const url = URL.createObjectURL(file);
+  const timeout = setTimeout(finish, 4000);
+  function finish() {
+    clearTimeout(timeout);
+    probe.onloadedmetadata = probe.onerror = null;
+    const seconds = probe.duration;
+    probe.removeAttribute("src");
+    probe.load();
+    URL.revokeObjectURL(url);
+    if (mapFile !== file) return;
+    if (Number.isFinite(seconds) && seconds > 0 && seconds < 2) {
+      chooseMapFile(null);
+      mapError("录像太短，请上传至少 2 秒的连续片段。");
+      return;
+    }
+    if (Number.isFinite(seconds) && seconds > 120) {
+      chooseMapFile(null);
+      mapError("录像超过 2 分钟，请剪短后重新选择。");
+      return;
+    }
+    const duration = Number.isFinite(seconds) ? `${fmt(seconds, 1)} 秒 · ` : "";
+    $("mapFileInfo").textContent = `${duration}${fmt(file.size / 1048576, 1)} MB · 点击更换`;
+    $("mapGo").disabled = false;
+  }
+  probe.preload = "metadata";
+  probe.onloadedmetadata = probe.onerror = finish;
+  probe.src = url;
+}
+function chooseMapFile(file) {
+  let error = "";
+  if (file && !/\.(mp4|mov|m4v|webm|avi|mkv)$/i.test(file.name)) error = "请上传 MP4、MOV、M4V、WebM、AVI 或 MKV 视频。";
+  else if (file && file.size > 500 * 1048576) error = "视频超过 500 MB，请压缩或剪短后再上传。";
+  else if (file && file.size < 1000) error = "文件过小或已损坏，请重新选择录像。";
+  mapFile = error ? null : file;
+  $("mapDrop").classList.toggle("has", !!mapFile);
+  $("mapFileName").textContent = mapFile ? file.name : "选择或拖入一段对打录像";
+  $("mapFileInfo").textContent = mapFile ? "正在读取视频信息…" : "MP4、MOV 等 · 最长 2 分钟 · 最大 500 MB";
+  $("mapGo").disabled = true;
+  if (mapFile) checkDuration(mapFile);
+  $("mapFile").value = "";
+  mapError(error);
+}
+$("mapFile").onchange = (e) => chooseMapFile(e.target.files[0]);
+$("mapDrop").ondragover = (e) => { e.preventDefault(); $("mapDrop").classList.add("drag"); };
+$("mapDrop").ondragleave = () => $("mapDrop").classList.remove("drag");
+$("mapDrop").ondrop = (e) => {
+  e.preventDefault();
+  $("mapDrop").classList.remove("drag");
+  if (e.dataTransfer.files.length === 1) chooseMapFile(e.dataTransfer.files[0]);
+  else { chooseMapFile(null); mapError("一次只能上传一段录像。"); }
+};
+
+function mapProgress(title, message, value) {
+  const percent = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+  $("mapStage").textContent = title;
+  $("mapMessage").textContent = message;
+  $("mapProgress").setAttribute("aria-valuenow", percent);
+  $("mapBar").style.width = `${percent}%`;
+  $("mapPercent").textContent = `${percent}%`;
+}
+function mapFailure(message) {
+  mapId = null;
+  saveMode();
+  mapView("form");
+  mapError(message);
+}
+$("mapGo").onclick = () => {
+  if (!mapFile || $("mapGo").disabled) return;
+  mapError("");
+  mapView("job");
+  mapProgress("上传中", mapFile.name, 0);
+  const fd = new FormData();
+  fd.append("video", mapFile);
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", "api/minimap");
+  xhr.timeout = 600000;
+  xhr.upload.onprogress = (e) => {
+    if (e.lengthComputable) mapProgress("上传中", mapFile.name, 100 * e.loaded / e.total);
+  };
+  xhr.onerror = xhr.ontimeout = () => mapFailure("上传未完成，请检查网络后重试。");
+  xhr.onload = () => {
+    let data;
+    try { data = JSON.parse(xhr.responseText); } catch (_) {}
+    if (xhr.status < 200 || xhr.status >= 300 || !validMapId(data?.job_id)) {
+      mapFailure(typeof data?.detail === "string" ? data.detail : "上传失败，请检查录像后重试。");
+      return;
+    }
+    mapId = data.job_id;
+    saveMode();
+    startMapJob();
+  };
+  xhr.send(fd);
+};
+
+function startMapJob() {
+  mapView("job");
+  mapProgress("生成小地图", "正在查询进度…", 0);
+  pollMap(mapId);
+}
+async function pollMap(id, retries = 0) {
+  if (mapId !== id) return;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    const path = `api/jobs/${id}`;
+    const status = await getJSON(path, {signal: controller.signal});
+    if (status.status === "error") return mapFailure(status.message || "生成失败，请更换录像再试。");
+    if (status.status === "done") {
+      const report = await getJSON(path + "/report", {signal: controller.signal});
+      if (report.kind !== "minimap" || !report.video_url) return mapFailure("没有找到小地图视频，请检查链接。");
+      displayMap(report);
+      return;
+    }
+    const queued = status.status === "queued";
+    const message = queued && status.queue_position > 1 ? `前方还有 ${status.queue_position - 1} 个任务` : status.message;
+    mapProgress(queued ? "排队中" : "生成小地图", message || "正在处理录像…", status.progress);
+    setTimeout(() => pollMap(id), 1500);
+  } catch (_) {
+    if (retries < 3) {
+      $("mapMessage").textContent = "连接中断，正在重试…";
+      setTimeout(() => pollMap(id, retries + 1), 2000 * (retries + 1));
+    } else {
+      $("mapStage").textContent = "未能获取进度";
+      $("mapMessage").textContent = "请重新查询，或检查任务链接是否有效。";
+      $("mapReconnect").classList.remove("hide");
+      $("mapTab").classList.remove("busy");
+    }
+  } finally { clearTimeout(timeout); }
+}
+function displayMap(r) {
+  const players = r.tracking === "players";
+  $("mapTitle").textContent = players ? "球员走位复盘" : "3D 球路复盘";
+  const meta = [];
+  if (r.duration_s) meta.push(`${fmt(r.duration_s, 1)} 秒`);
+  if (!players && r.shots) meta.push(`识别到 ${r.shots} 段球路`);
+  if (r.ai_source === "qwen4-max") meta.push("Qwen4-Max");
+  $("mapMeta").textContent = meta.join(" · ");
+  $("mapSummary").textContent = r.summary || "";
+  $("mapNote").textContent = r.note || (players ? "网球轨迹不够清晰，本次仅展示球员跑位。" : "单机位球路和落点为估算值。");
+  $("mapVideoError").classList.add("hide");
+  if (r.cover_url) $("mapMovie").poster = r.cover_url;
+  $("mapMovie").src = r.video_url;
+  $("mapDownload").href = r.download_url || r.video_url;
+  $("mapDownload").download = `QIDO-${mapId}.mp4`;
+  mapFile = null;
+  mapView("output");
+}
+$("mapMovie").onerror = () => $("mapVideoError").classList.remove("hide");
+$("mapRetry").onclick = startMapJob;
+$("mapNew").onclick = $("mapRestart").onclick = () => {
+  const video = $("mapMovie");
+  video.pause();
+  video.removeAttribute("src");
+  video.removeAttribute("poster");
+  video.load();
+  mapId = null;
+  saveMode();
+  chooseMapFile(null);
+  mapView("form");
+};
+
+selectMode(mapActive, false);
+if (mapId) startMapJob();
 if (jobId) { timer = null; openJob(); } else loadHome();
 </script>
 </body>

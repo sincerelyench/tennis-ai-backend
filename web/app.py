@@ -1,4 +1,4 @@
-"""QIDO TENNIS AI: upload training video(s), get a skeleton video and a written report."""
+"""QIDO TENNIS AI: technique assessments and single-camera tennis minimaps."""
 
 from __future__ import annotations
 
@@ -31,13 +31,17 @@ from pipeline.profile import Profile, options  # noqa: E402
 
 VERSION = "3.0"
 JOBS_DIR = ROOT / "outputs" / "jobs"
+MAP_JOBS_DIR = Path(env("MINIMAP_JOBS_DIR") or ROOT / "outputs" / "minimap")
 STATIC = Path(__file__).resolve().parent / "static"
 SAMPLE = ROOT / "samples" / "demo.mp4"
 VIDEO_EXT = {".mp4", ".mov", ".m4v", ".webm", ".avi", ".mkv"}
 MAX_UPLOAD = 500 * 1024 * 1024
 _ID = re.compile(r"^[0-9a-f]{12}$")
+_MAP_ID = re.compile(r"^[0-9a-f]{24}$")
+_MAP_FILES = ("map.mp4", "cover.jpg")
 
 JOBS_DIR.mkdir(parents=True, exist_ok=True)
+MAP_JOBS_DIR.mkdir(parents=True, exist_ok=True)
 
 _jobs: dict[str, dict] = {}
 _order: list[str] = []
@@ -49,9 +53,17 @@ def _now() -> str:
     return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
 
 
+def _check_id(job_id: str) -> Path:
+    if _MAP_ID.fullmatch(job_id):
+        return MAP_JOBS_DIR / job_id
+    if _ID.fullmatch(job_id):
+        return JOBS_DIR / job_id
+    raise HTTPException(404, "报告不存在")
+
+
 def _write_status(job_id: str) -> None:
     job = _jobs[job_id]
-    path = JOBS_DIR / job_id / "status.json"
+    path = _check_id(job_id) / "status.json"
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps({k: v for k, v in job.items() if k != "videos"}, ensure_ascii=False), encoding="utf-8")
     tmp.replace(path)
@@ -67,23 +79,64 @@ def _set(job_id: str, **kw) -> None:
         _write_status(job_id)
 
 
+def _render_map(job_id: str, source: Path, job_dir: Path) -> bool:
+    from pipeline.minimap import MapInputError, run_map
+
+    def update(data: dict) -> None:
+        _set(job_id, **{k: data[k] for k in ("stage", "progress", "message") if k in data})
+
+    try:
+        report = run_map(source, job_dir, update)
+    except MapInputError as exc:
+        _set(job_id, status="error", message=str(exc))
+        return False
+    if not (job_dir / "map.mp4").stat().st_size:
+        raise RuntimeError("empty minimap output")
+    tmp = job_dir / "report.tmp"
+    tmp.write_text(json.dumps({**report, "kind": "minimap", "id": job_id}, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(job_dir / "report.json")
+    return True
+
+
+def _clean_map(job_dir: Path, done: bool) -> None:
+    # Delete only the pipeline's own files, including partial output from a restart.
+    remove = {f"source{ext}" for ext in VIDEO_EXT}
+    remove.update(("report.tmp", "rendering.mp4"))
+    if not done:
+        remove.update((*_MAP_FILES, "report.json"))
+    for name in remove:
+        (job_dir / name).unlink(missing_ok=True)
+
+
 def _run(job_id: str) -> None:
     job = _jobs[job_id]
-    job_dir = JOBS_DIR / job_id
-    _set(job_id, status="running", stage="pose", progress=2, message="开始识别骨骼…", started=time.time())
+    job_dir = _check_id(job_id)
+    is_map = job.get("kind") == "minimap"
     try:
+        _set(job_id, status="running", stage="court" if is_map else "pose", progress=2,
+             message="开始定位球场…" if is_map else "开始识别骨骼…", started=time.time())
         videos = [(Path(p), v) for p, v in job["videos"]]
-        prof = Profile.from_dict(job.get("profile") or {"technique": job.get("technique")})
-        Job(job_dir, videos, prof, job.get("player") or "", lambda p: _set(job_id, **p),
-            brand=job.get("brand") or brands.DEFAULT).run()
+        if is_map:
+            if not _render_map(job_id, videos[0][0], job_dir):
+                return
+        else:
+            prof = Profile.from_dict(job.get("profile") or {"technique": job.get("technique")})
+            Job(job_dir, videos, prof, job.get("player") or "", lambda p: _set(job_id, **p),
+                brand=job.get("brand") or brands.DEFAULT).run()
         _set(job_id, status="done", stage="done", progress=100, message="完成",
              elapsed_s=round(time.time() - job["started"], 1))
     except Exception as exc:  # noqa: BLE001
-        traceback.print_exc()
-        msg = str(exc) if isinstance(exc, RuntimeError) else "分析失败，请换一段录像再试"
+        if is_map:
+            print(f"[minimap] {job_id} failed: {type(exc).__name__}", flush=True)
+            msg = "小地图生成失败，请稍后重试或更换录像。"
+        else:
+            traceback.print_exc()
+            msg = str(exc) if isinstance(exc, RuntimeError) else "分析失败，请换一段录像再试"
         _set(job_id, status="error", message=msg)
     finally:
-        if not job.get("keep_source"):
+        if is_map:
+            _clean_map(job_dir, job["status"] == "done")
+        elif not job.get("keep_source"):
             for p, _ in job["videos"]:
                 if Path(p).parent == job_dir:
                     Path(p).unlink(missing_ok=True)
@@ -98,21 +151,35 @@ def _worker() -> None:
         job_id = _q.get()
         try:
             _run(job_id)
+        except OSError as exc:
+            # A filesystem failure in status persistence or cleanup must not stop the queue.
+            print(f"[worker] {job_id} storage error: {type(exc).__name__}", flush=True)
         finally:
             _q.task_done()
 
 
 def _recover() -> None:
-    for d in sorted(JOBS_DIR.iterdir(), key=lambda p: p.stat().st_mtime):
+    dirs = (d for root, pattern in ((JOBS_DIR, _ID), (MAP_JOBS_DIR, _MAP_ID))
+            for d in root.iterdir() if pattern.fullmatch(d.name) and not d.is_symlink() and d.is_dir())
+    for d in sorted(dirs, key=lambda p: p.stat().st_mtime):
         st = d / "status.json"
         if not st.is_file():
+            if _MAP_ID.fullmatch(d.name):
+                # Shutdown midway through a multipart upload, before _enqueue.
+                for ext in VIDEO_EXT:
+                    (d / f"source{ext}").unlink(missing_ok=True)
             continue
         try:
             job = json.loads(st.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             continue
-        if job.get("status") in ("queued", "running"):
+        if not isinstance(job, dict) or not job.get("status"):
+            continue
+        if job["status"] in ("queued", "running"):
             job.update(status="error", message="服务重启，任务中断，请重新上传")
+        if _MAP_ID.fullmatch(d.name):
+            job["kind"] = "minimap"
+            _clean_map(d, job["status"] == "done")
         _jobs[d.name] = job
         _order.append(d.name)
         _write_status(d.name)
@@ -124,8 +191,7 @@ def _queue_position(job_id: str) -> int:
     return waiting.index(job_id) + 1 if job_id in waiting else 0
 
 
-def _submit(videos: list[tuple[str, str | None]], prof: Profile, player: str, job_id: str, keep: bool = False,
-            brand: str = brands.DEFAULT) -> dict:
+def _enqueue(job_id: str, videos: list[tuple[str, str | None]], **fields) -> dict:
     with _lock:
         _jobs[job_id] = {
             "id": job_id,
@@ -133,24 +199,24 @@ def _submit(videos: list[tuple[str, str | None]], prof: Profile, player: str, jo
             "stage": "queued",
             "progress": 0,
             "message": "排队中…",
-            "technique": prof.technique,
-            "profile": prof.public(),
-            "player": player,
-            "brand": brand,
             "videos": videos,
-            "keep_source": keep,
             "created_at": _now(),
+            **fields,
         }
+        try:
+            _write_status(job_id)
+        except OSError:
+            _jobs.pop(job_id, None)
+            raise
         _order.append(job_id)
-        _write_status(job_id)
-    _q.put(job_id)
+        _q.put(job_id)
     return {"job_id": job_id}
 
 
-def _check_id(job_id: str) -> Path:
-    if not _ID.match(job_id):
-        raise HTTPException(404, "报告不存在")
-    return JOBS_DIR / job_id
+def _submit(videos: list[tuple[str, str | None]], prof: Profile, player: str, job_id: str, keep: bool = False,
+            brand: str = brands.DEFAULT) -> dict:
+    return _enqueue(job_id, videos, technique=prof.technique, profile=prof.public(), player=player,
+                    brand=brand, keep_source=keep)
 
 
 app = FastAPI(title="QIDO TENNIS AI")
@@ -173,6 +239,7 @@ def health():
     with _lock:
         busy = sum(1 for j in _jobs.values() if j.get("status") in ("queued", "running"))
     return {"ok": True, "version": VERSION, "sample": SAMPLE.is_file(), "jobs_in_queue": busy,
+            "minimap": bool(env("DASHSCOPE_API_KEY")),
             "ai": cursor_client.available(), "options": options(), "brands": list(brands.BRANDS)}
 
 
@@ -235,11 +302,34 @@ async def analyze(
     return _submit(videos, prof, player, job_id, brand=brand)
 
 
+@app.post("/api/minimap")
+async def minimap(video: UploadFile):
+    ext = Path(video.filename or "").suffix.lower()
+    if ext not in VIDEO_EXT:
+        raise HTTPException(400, "请上传 MP4、MOV、M4V、WebM、AVI 或 MKV 视频")
+    job_id = uuid.uuid4().hex[:24]
+    job_dir = MAP_JOBS_DIR / job_id
+    source = job_dir / f"source{ext}"
+    job_dir.mkdir(parents=True)
+    queued = False
+    try:
+        await _save_upload(video, source)
+        task = _enqueue(job_id, [(str(source), None)], kind="minimap")
+        queued = True
+        return task
+    except OSError:
+        raise HTTPException(503, "视频保存失败，请稍后重试") from None
+    finally:
+        if not queued:
+            shutil.rmtree(job_dir, ignore_errors=True)
+
+
 @app.get("/api/jobs")
 def recent(limit: int = 12):
     out = []
     with _lock:
-        ids = [j for j in reversed(_order) if _jobs[j].get("status") == "done"][: max(1, min(limit, 50))]
+        ids = [j for j in reversed(_order)
+               if _ID.fullmatch(j) and _jobs[j].get("status") == "done"][: max(1, min(limit, 50))]
     for j in ids:
         rp = JOBS_DIR / j / "report.json"
         try:
@@ -268,7 +358,10 @@ def job_status(job_id: str):
 def _public_report(job_id: str, r: dict, base: str) -> dict:
     """Absolute URLs so the website and the mini program can use the same response."""
     files = f"{base}jobs/{job_id}/"
-    root = JOBS_DIR / job_id
+    root = _check_id(job_id)
+    if _MAP_ID.fullmatch(job_id):
+        return {**r, "video_url": files + "map.mp4", "download_url": files + "map.mp4?download=1",
+                "cover_url": files + "cover.jpg" if (root / "cover.jpg").is_file() else None}
     for v in r.get("views") or []:
         if v.get("video"):
             v["video_url"] = files + v["video"]
@@ -302,6 +395,8 @@ def job_report(job_id: str, request: Request):
 
 @app.post("/api/jobs/{job_id}/ai")
 def regenerate(job_id: str):
+    if _MAP_ID.fullmatch(job_id):
+        raise HTTPException(404, "该任务不支持重新生成教练点评")
     job_dir = _check_id(job_id)
     if not (job_dir / "report.json").is_file():
         raise HTTPException(404, "报告还没生成")
@@ -313,11 +408,19 @@ def regenerate(job_id: str):
 
 
 @app.get("/jobs/{job_id}/{name}")
-def job_file(job_id: str, name: str):
+def job_file(job_id: str, name: str, download: bool = False):
     root = _check_id(job_id).resolve()
-    target = (root / name).resolve()
-    if target.parent != root or not target.is_file() or target.suffix not in (".mp4", ".jpg"):
+    is_map = bool(_MAP_ID.fullmatch(job_id))
+    if is_map and (name not in _MAP_FILES or not (root / "report.json").is_file()):
         raise HTTPException(404, "文件不存在")
+    target = (root / name).resolve()
+    if (target.parent != root or target.name != name or name.startswith("src_")
+            or not target.is_file() or target.suffix not in (".mp4", ".jpg")):
+        raise HTTPException(404, "文件不存在")
+    if is_map:
+        return FileResponse(target, headers={"Cache-Control": "private, max-age=86400"},
+                            filename=f"QIDO-{job_id}{target.suffix}",
+                            content_disposition_type="attachment" if download else "inline")
     return FileResponse(target, headers={"Cache-Control": "public, max-age=86400"})
 
 

@@ -70,3 +70,26 @@
 ## 4. 重新生成教练点评
 
 `POST /api/jobs/{job_id}/ai`，然后继续轮询报告，直到 `ai.status` 不再是 `pending`。
+
+## 5. 单打 3D 小地图
+
+在网页打开 `?map=1`，或通过 `POST /api/minimap` 上传。请求使用 `multipart/form-data`，字段 `video` 为一段单打录像，支持 MP4、MOV、M4V、WebM、AVI 和 MKV。单个文件最大 500 MB，时长 2 至 120 秒。固定机位、球场完整、双方始终可见的连续镜头效果较好。服务会把一帧球场画面和走位摘要交给 Qwen4-Max 分析。健康检查 `GET /api/health` 中的 `minimap` 表示服务端是否配置了百炼密钥。
+
+上传成功后，保留返回的 24 位十六进制 `job_id`。通过 `GET /api/jobs/{job_id}` 轮询进度，或打开 `?map={job_id}` 恢复页面。小地图与技术测评共用任务队列。小地图任务的 `kind` 为 `minimap`，不会出现在 `GET /api/jobs` 最近测评列表中，也不支持重新生成教练点评。知道任务链接的人可查看结果，请妥善保存链接。
+
+`status` 为 `error` 时显示 `message`。只有 `status` 为 `done` 时才请求 `GET /api/jobs/{job_id}/report`。小地图报告字段如下。
+
+| 字段 | 含义 |
+|---|---|
+| `kind` | 固定为 `minimap` |
+| `video_url` | 在线播放地址，MP4 |
+| `download_url` | 相同成片，响应头指定附件下载 |
+| `cover_url` | JPG 封面，未生成时为 null |
+| `duration_s` | 成片时长，单位为秒 |
+| `tracking` | `ball` 表示显示识别到的球路，`players` 表示仅显示可识别的球员走位 |
+| `shots` | 识别到的轨迹片段数，不等于准确击球次数 |
+| `summary` | 回合建议 |
+| `ai_source` | 回合建议的来源，`qwen4-max` 或 `local` |
+| `note` | 单机位估算或仅识别到走位的说明 |
+
+任务结束后删除上传的源文件。服务器通过 `MINIMAP_JOBS_DIR` 配置任务目录，默认值为 `outputs/minimap`。成片在服务端保存，通过结果链接播放和下载。
