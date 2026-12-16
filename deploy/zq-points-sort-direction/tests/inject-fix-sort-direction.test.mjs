@@ -279,6 +279,113 @@ describe("ZQ-210 sort-direction UI inject", () => {
     assert.match(upgraded, /ZQ-210 sync-onclick-sort/);
     assert.match(upgraded, /sortLadderRowsByMetric/);
   });
+
+  it("rewrites self-inject display useMemo to respect ladderSortDir", () => {
+    const fv = path.join(tmp, "friends-view-display.tsx");
+    const src = `import { useEffect, useState, useRef, useMemo } from "react";
+
+export function FriendsView() {
+  const [format, setFormat] = useState("singles");
+  const [ladderSort, setLadderSort] = useState("points");
+  const ladderSsrDeferDoneRef = useRef(false);
+  const [ladderRows, setLadderRows] = useState([]);
+  const cityReady = true;
+  const cityId = "wuxi";
+  const initialLadderRows = [{ id: "a", name: "A", points: 88, rating: 6.75 }];
+  const [ladderFromApi, setLadderFromApi] = useState(true);
+  const clientLadder = [{ name: "local", points: 0, rating: 9 }];
+  const selfName = "燕青";
+  const selfLevel = 3.5;
+  const session = { displayName: "燕青", phone: "138" };
+
+  async function refreshLadder() {
+    const q = new URLSearchParams({
+      format,
+      cityId: cityId || "",
+      metric: ladderSort,
+    });
+    await fetch(\`/tennis/api/friends/ladder?\${q}\`);
+  }
+
+  useEffect(() => {
+    if (!cityReady) return;
+    const seeded = Array.isArray(initialLadderRows) && initialLadderRows.length > 0;
+    const firstPaint = !ladderSsrDeferDoneRef.current;
+    if (seeded && firstPaint) {
+      ladderSsrDeferDoneRef.current = true;
+      const t = window.setTimeout(() => { void refreshLadder(); }, 2500);
+      return () => window.clearTimeout(t);
+    }
+    ladderSsrDeferDoneRef.current = true;
+    void refreshLadder();
+  }, [format, cityId, cityReady, ladderSort]);
+
+  // ZQ-209 optimistic-column-sort: re-sort whole table immediately on 积分/评分 header click
+  useEffect(() => {
+    setLadderRows((prev) => prev);
+  }, [ladderSort]);
+
+  const ladder = useMemo(() => {
+    if (!ladderFromApi) return clientLadder;
+    const name = selfName.trim() || String(session.displayName || "").trim();
+    if (!name || !cityId) return ladderRows;
+    const selfId = session.phone || \`self:\${name}\`;
+    if (ladderRows.some((r) => r.id === selfId || r.name === name)) return ladderRows;
+    const seed = 6.5;
+    const merged = [
+      ...ladderRows,
+      {
+        id: selfId,
+        name,
+        cityId,
+        placeKey: "",
+        strokes: [],
+        rank: 0,
+        rating: seed,
+        seed,
+        wins: 0,
+        losses: 0,
+        played: false,
+        qualifiedMatches: 0,
+        projected: true,
+        ntrp: selfLevel,
+        lastOpponentName: "",
+        lastResult: undefined,
+      },
+    ];
+    merged.sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name));
+    merged.forEach((r, i) => {
+      r.rank = i + 1;
+    });
+    return merged;
+  }, [
+    ladderFromApi,
+    ladderRows,
+    clientLadder,
+    selfName,
+    session.displayName,
+    session.phone,
+    cityId,
+    selfLevel,
+  ]);
+
+  return (${HEADER});
+}
+`;
+    fs.writeFileSync(fv, src);
+    runPy(UI_SCRIPT, [fv]);
+    const out = fs.readFileSync(fv, "utf8");
+    assert.match(out, /ZQ-210 display-sort-respect-dir/);
+    assert.match(out, /applyLadderDir/);
+    assert.match(out, /return applyLadderDir\(merged\)/);
+    assert.match(out, /return applyLadderDir\(clientLadder\)/);
+    assert.match(out, /return applyLadderDir\(ladderRows\)/);
+    assert.doesNotMatch(out, /b\.rating - a\.rating/);
+    assert.match(out, /ladderSort, ladderSortDir/);
+    // idempotent
+    runPy(UI_SCRIPT, [fv]);
+    assert.equal(out, fs.readFileSync(fv, "utf8"));
+  });
 });
 
 describe("ZQ-210 sort-direction API inject", () => {

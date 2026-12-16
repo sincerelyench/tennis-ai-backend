@@ -3,15 +3,16 @@
 ## 现象
 
 **v1（修前）：** 列头只切换 metric，永远 ↓。  
-**v2（#204 / BUILD `tuOG1M5…` 上线后燕青仍报）：** 升降序已有，但乐观重排在 `useEffect` → 列头先变、行序晚一拍；从「评分」切「积分」时可能短暂出现积分列头下仍是评分序（0 压在 102 上）。默认已是积分 ↓ 时再点变 ↑（顶部全 0）也易被看成「没按积分排」。
+**v2（#204 / BUILD `tuOG1M5…`）：** 升降序已有，但乐观重排在 `useEffect` → 列头先变、行序晚一拍。  
+**v3（BUILD `333Q4OmF…` / tip `7463277` 燕青再报）：** 访客硬刷新默认↓/再点↑ **严格按积分** ✓；登录自我注入展示列表 `aS` 仍 **强制按评分重排**，盖掉积分序。`!ladderFromApi` 回退本地评分榜同理。
 
 ## 本 kit
 
 | 文件 | 作用 |
 |------|------|
-| `scripts/inject-fix-sort-direction-ui.py` | `ladderSortDir`；**onClick 同步重排**；**useLayoutEffect**；`order=`；同列升降 / 异列重置 desc |
+| `scripts/inject-fix-sort-direction-ui.py` | `ladderSortDir`；sync onClick；useLayoutEffect；`order=`；**display `applyLadderDir`** |
 | `scripts/inject-fix-sort-direction-api.py` | `parseOrder`；积分/评分均按 `order` 排；缓存 key + 响应体含 `order` |
-| `scripts/apply-on-server.sh` | 备份 + 双 inject + 共存 sanity |
+| `scripts/apply-on-server.sh` | 备份 + 双 inject + 共存 sanity（含 display-sort mark） |
 
 **不改：** 积分公式（ZQ-208）、评分暂定、动态 Tab、半秒 TTL 时长、ZQ-209 one-shot defer。
 
@@ -40,4 +41,5 @@ bash deploy/zq-points-sort-direction/scripts/apply-on-server.sh /opt/tennis-ai
 
 ```bash
 node --test deploy/zq-points-sort-direction/tests/*.mjs
+# 期望 10/10（含 display self-inject 重写）
 ```

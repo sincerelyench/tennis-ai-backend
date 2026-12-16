@@ -83,6 +83,14 @@ if ! grep -q 'sortLadderRowsByMetric' "$FV"; then
   echo "FAIL: sortLadderRowsByMetric helper missing" >&2
   exit 1
 fi
+if ! grep -q 'ZQ-210 display-sort-respect-dir' "$FV"; then
+  echo "FAIL: display-sort-respect-dir missing (self-inject must not force rating order)" >&2
+  exit 1
+fi
+if ! grep -q 'applyLadderDir' "$FV"; then
+  echo "FAIL: applyLadderDir missing in friends-view display list" >&2
+  exit 1
+fi
 if ! grep -q 'parseOrder' "$ROUTE"; then
   echo "FAIL: parseOrder missing in ladder route" >&2
   exit 1
