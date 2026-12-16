@@ -211,8 +211,8 @@ class Job:
             out = write_report(views, self.profile, self.player)
             with self.lock:
                 self.report["ai"] = {"status": "done", **out}
-        except Exception as exc:  # noqa: BLE001 - surface any failure to the page
-            msg = str(exc) if isinstance(exc, RuntimeError) else "AI 报告生成失败"
+        except Exception as exc:  # noqa: BLE001
+            msg = "暂时无法生成教练点评，请稍后重试。"
             print(f"[report] failed: {exc!r}", flush=True)
             with self.lock:
                 self.report["ai"] = {"status": "error", "message": msg}
@@ -241,7 +241,7 @@ class Job:
         for k, (path, view_hint) in enumerate(self.videos):
             def frac(f, k=k):
                 self.progress({"stage": "pose", "progress": int(3 + 57 * (k + f) / n),
-                               "message": f"骨骼识别中{'（' + str(k + 1) + '/' + str(n) + '）' if n > 1 else ''}…"})
+                               "message": f"正在分析挥拍动作{'（' + str(k + 1) + '/' + str(n) + '）' if n > 1 else ''}…"})
 
             frac(0.0)
             track, meta = pose_pass(path, view_hint, frac)
@@ -257,7 +257,7 @@ class Job:
         self.report["hexagon"] = hexa
         self.report["score"] = overall(hexa)
         self.save()
-        self.progress({"stage": "render", "progress": 62, "message": f"识别到 {total_swings} 拍，正在生成骨骼视频和 AI 报告…",
+        self.progress({"stage": "render", "progress": 62, "message": f"识别到 {total_swings} 拍，正在制作动作回放和测评报告…",
                        "data_ready": True})
 
         views_data = [v["data"] for v in self.report["views"]]
@@ -272,7 +272,7 @@ class Job:
         for k, (path, meta, ana, track, tag) in enumerate(tracks):
             def frac(f, k=k):
                 self.progress({"stage": "render", "progress": int(62 + 28 * (k + f) / n),
-                               "message": "正在生成骨骼视频，AI 同时在写报告…"})
+                               "message": "正在制作动作回放和测评报告…"})
 
             out = render_pass(path, meta["stride"], track, ana, self.dir, tag, frac, self.report["brand"])
             with self.lock:
@@ -285,7 +285,7 @@ class Job:
         self._mirror_to_oss()
 
         if ai_thread is not None:
-            self.progress({"stage": "ai", "progress": 92, "message": "骨骼视频已就绪，AI 报告马上好…", "video_ready": True})
+            self.progress({"stage": "ai", "progress": 92, "message": "动作回放已完成，正在整理教练点评…", "video_ready": True})
             ai_thread.join()
         with self.lock:
             self.report["timings"]["total_s"] = round(time.time() - t0, 1)

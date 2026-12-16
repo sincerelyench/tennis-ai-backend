@@ -128,14 +128,14 @@ def _analyse(source, size, fps, expected, progress):
                     {
                         "stage": "tracking",
                         "progress": int(10 + min(45, 45 * i / expected)),
-                        "message": "正在追踪球员和网球…",
+                        "message": "正在分析双方跑位…",
                     }
                 )
         flush()
     n = len(transforms)
     if n < fps * 2:
         raise MapInputError("录像太短，请上传至少 2 秒的连续片段")
-    progress({"stage": "model", "progress": 56, "message": "正在拟合三维球路和落点…"})
+    progress({"stage": "model", "progress": 56, "message": "正在整理球路和落点…"})
     cameras = np.asarray(transforms) @ court.camera
     players = player_tracks(n, fps, cameras, detections)
     flights = tracker.finish()
@@ -278,7 +278,7 @@ def _render(source, job_dir, size, fps, players, paths, bounces, renderer, progr
                         {
                             "stage": "render",
                             "progress": int(64 + 34 * i / len(players)),
-                            "message": "正在合成带小地图的视频…",
+                            "message": "正在制作小地图视频…",
                         }
                     )
         proc.stdin.close()
@@ -294,7 +294,7 @@ def _render(source, job_dir, size, fps, players, paths, bounces, renderer, progr
 
 
 def run_map(source: Path, job_dir: Path, progress):
-    progress({"stage": "court", "progress": 3, "message": "Qwen4-Max 正在定位主球场…"})
+    progress({"stage": "court", "progress": 3, "message": "正在查看球场…"})
     try:
         srcfps, n, w, h = _probe(source)
     except (ValueError, RuntimeError, OverflowError, cv.error) as exc:

@@ -7,13 +7,13 @@
 - 服务器目录 `/root/workspace/qido-tennis`，systemd 服务 `qido-tennis`，端口 127.0.0.1:27118
 - 更新：在开发机执行 `deploy/push.sh`（不覆盖服务器上的 `.env`、模型、样例、报告）
 
-### 统一域名与历史报告
+### 网站入口
 
-`tennis` 是唯一的网页入口。旧域名 `qido` 通过 HTTP 308 保留请求路径和查询参数并跳转至 `tennis`。当前测评使用 `?r=`，小地图使用 `?map=`。2.0 网页的上传入口已停用，[旧版报告](https://tennis.47.93.203.28.sslip.io/?job=history) 只读，原来的 `?job=` 分享链接继续有效。
+`tennis` 是唯一的网页入口。域名 `qido` 通过 HTTP 308 保留请求路径和查询参数并跳转至 `tennis`。测评结果使用 `?r=`，小地图使用 `?map=`。所有页面和接口都由 `qido-tennis` 提供。
 
-现有服务器上的 `tennis-ai` 服务（27116）仍为早期报告和涨球移动端 `/e1` 提供兼容接口。不要用它替换新版 `qido-tennis`（27118）。两代测评共用 12 位 ID，查询时先查新版，未命中再查旧版。小地图使用独立的 24 位 ID。
+服务器通过 `.venv` 链接到数据盘上的 `/data/qido-tennis/runtime/.venv`，姿态模型和样例在本项目的 `models/`、`samples/` 下。
 
-正常推送代码无需改动网关。重建网关时，先在原服务器的新版目录运行 `python3 deploy/build_archive.py` 从现有 2.0 模板生成只读页。将 `deploy/Caddyfile` 中两个站点配置合并到 `/etc/caddy/Caddyfile`，保留其余站点。执行 `caddy validate --config /etc/caddy/Caddyfile`，通过后执行 `systemctl reload caddy`。
+正常推送代码无需改动网关。重建网关时，将 `deploy/Caddyfile` 中两个站点配置合并到 `/etc/caddy/Caddyfile`，保留其余站点。执行 `caddy validate --config /etc/caddy/Caddyfile`，通过后执行 `systemctl reload caddy`。
 
 ## 单打 3D 小地图
 

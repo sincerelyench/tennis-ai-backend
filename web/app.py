@@ -114,7 +114,7 @@ def _run(job_id: str) -> None:
     is_map = job.get("kind") == "minimap"
     try:
         _set(job_id, status="running", stage="court" if is_map else "pose", progress=2,
-             message="开始定位球场…" if is_map else "开始识别骨骼…", started=time.time())
+             message="正在查看球场…" if is_map else "正在分析挥拍动作…", started=time.time())
         videos = [(Path(p), v) for p, v in job["videos"]]
         if is_map:
             if not _render_map(job_id, videos[0][0], job_dir):
@@ -131,7 +131,7 @@ def _run(job_id: str) -> None:
             msg = "小地图生成失败，请稍后重试或更换录像。"
         else:
             traceback.print_exc()
-            msg = str(exc) if isinstance(exc, RuntimeError) else "分析失败，请换一段录像再试"
+            msg = "分析失败，请换一段录像再试"
         _set(job_id, status="error", message=msg)
     finally:
         if is_map:

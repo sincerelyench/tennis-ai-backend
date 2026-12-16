@@ -204,5 +204,5 @@ def calibrate(frame):
         if court:
             return court
     if not guess:
-        raise RuntimeError("暂时无法连接球场定位服务，请稍后重试")
+        raise RuntimeError("暂时无法分析这段录像，请稍后重试")
     raise RuntimeError("未能定位主球场，请选取镜头稳定、两端底线和球网清晰的单打片段")
