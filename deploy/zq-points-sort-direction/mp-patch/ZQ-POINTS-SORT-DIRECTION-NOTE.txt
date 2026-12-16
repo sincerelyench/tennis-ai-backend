@@ -1,0 +1,9 @@
+ZQ-210 · 排行榜「积分 / 评分」列头升降序
+
+Web: /tennis/ladder column headers toggle asc/desc (↑/↓).
+API: GET /tennis/api/friends/ladder?...&metric=points|rating&order=asc|desc
+
+Mini-program / APK / IPA WebView shells pick up the same /opt/tennis-ai .next
+after offbox sync — no separate native rebuild required for this UI-only sort.
+
+四端同步：网页改动随 .next；壳层无需重打包，除非自带离线榜逻辑（当前无）。
