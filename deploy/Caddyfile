@@ -1,5 +1,5 @@
-# 追加到服务器 /etc/caddy/Caddyfile（与 tennis / macau / arena 同模式，证书走 TLS-ALPN）
-https://qido.47.93.203.28.sslip.io {
+# Replace the two site blocks in /etc/caddy/Caddyfile together.
+https://tennis.47.93.203.28.sslip.io {
 	encode gzip
 	request_body {
 		max_size 1100MB
@@ -9,5 +9,54 @@ https://qido.47.93.203.28.sslip.io {
 			disable_http_challenge
 		}
 	}
-	reverse_proxy 127.0.0.1:27118
+
+	# Old bookmarks use ?job=, while the current site uses ?r= and ?map=.
+	@archive {
+		path /
+		query job=*
+	}
+	handle @archive {
+		root * /data/qido-tennis/archive
+		header Cache-Control no-cache
+		file_server
+	}
+
+	# Existing Zhangqiu mobile shells still load /e1 and use the v2 API.
+	@mobile path /e1 /e1/* /i18n/* /api/auth/* /api/sample /api/levels /api/history /api/jobs/*/preview /api/jobs/*/result
+	handle @mobile {
+		reverse_proxy 127.0.0.1:27116
+	}
+	@mobileUpload {
+		path /api/health /api/analyze
+		header Referer https://tennis.47.93.203.28.sslip.io/e1*
+	}
+	handle @mobileUpload {
+		reverse_proxy 127.0.0.1:27116
+	}
+
+	# Old and current assessments both have 12-character IDs. Look up v3 first.
+	@assessment {
+		method GET HEAD
+		path_regexp assessment ^/(api/jobs/[a-f0-9]{12}(/report)?|jobs/[a-f0-9]{12}/(overlay\.mp4|(preview|cover)\.jpg|(clips|keyframes)/[a-zA-Z0-9_-]+\.(jpg|mp4)))$
+	}
+	handle @assessment {
+		reverse_proxy 127.0.0.1:27118 {
+			@missing status 404
+			handle_response @missing {
+				reverse_proxy 127.0.0.1:27116
+			}
+		}
+	}
+	handle {
+		reverse_proxy 127.0.0.1:27118
+	}
+}
+
+https://qido.47.93.203.28.sslip.io {
+	tls {
+		issuer acme {
+			disable_http_challenge
+		}
+	}
+	redir https://tennis.47.93.203.28.sslip.io{uri} 308
 }
