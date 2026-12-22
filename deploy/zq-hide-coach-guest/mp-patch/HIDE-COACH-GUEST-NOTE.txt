@@ -1,0 +1,16 @@
+ZQ-211 · 访客与登录用户都不再露出教练内容
+
+网页：
+- 底栏保持 约球 · 排行榜 · 动态 · 我的（无「教练」）
+- /tennis/coach、/tennis/coaches、/tennis/guest/coach、/tennis/guest/leaderboard → /tennis/ladder（勿白屏）
+- 登录介绍弹窗保留四卖点（含「找教练」「AI 教练与真实网络教练」）
+- 打开默认进排行榜；游客可看排行榜和动态
+
+四端：
+- 网页：本 kit 打 /opt/tennis-ai 源码后异机构建，只同步 .next
+- 安卓 APK / iOS IPA：WebView 同源加载 /tennis，清缓存即可
+- 微信小程序：无原生 tabBar；底栏来自 web-view 内 H5。
+  若仍使用 mp-weixin/pages/home/home.wxml 介绍页，去掉「教练与 AI 建议」卖点。
+  部署时重打 mp-weixin.zip（见 workflows/four-surface-release.md）。
+
+再打开教练：SHOW_COACH_TAB=true + 异机构建 sync。登录介绍文案本 kit 不改。
