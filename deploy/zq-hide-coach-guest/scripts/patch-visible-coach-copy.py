@@ -1,47 +1,15 @@
 #!/usr/bin/env python3
-"""ZQ-211: strip guest/login/profile coach copy while Coach tab is hidden."""
+"""ZQ-211: strip leftover coach-page copy while Coach tab is hidden.
+
+Keep the login onboarding four selling points, including 找教练 and
+AI 教练与真实网络教练. Keep profile visibility copy such as 球友/教练可见.
+"""
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
 REPLACEMENTS = [
-    (
-        "多打球、约对手、看排名、找教练——让我们大家一起涨球。",
-        "多打球、约对手、看排名——让我们大家一起涨球。",
-    ),
-    (
-        "多打球、约对手、看排名、找教练——让我们大家一起涨球乐。",
-        "多打球、约对手、看排名——让我们大家一起涨球。",
-    ),
-    ("AI 教练与真实网络教练", "看比赛动态"),
-    (
-        "日常训练有疑问，可获 AI 教练与真实网络教练指导。",
-        "混排比赛综述与比赛视频，可按城市浏览。",
-    ),
-    (
-        "日常训练有疑问或拍下动作，可获 AI 教练与真实网络教练指导。",
-        "混排比赛综述与比赛视频，可按城市浏览。",
-    ),
-    (
-        "Play more, find rivals, track your rank, and get coaching — let's all level up together.",
-        "Play more, find rivals, and track your rank — let's all level up together.",
-    ),
-    ("AI coach and real network coaches", "Match highlights"),
-    (
-        "Ask questions in daily training and get guidance from the AI coach and real network coaches.",
-        "Browse match recaps and videos by city.",
-    ),
-    (
-        "作用于整个应用。教练备注与分析原文保持不变。",
-        "作用于整个应用。",
-    ),
-    (
-        "Applies to the whole app. Coach notes and analysis text stay as written.",
-        "Applies to the whole app.",
-    ),
-    ("显示名（球友/教练可见）", "显示名（球友可见）"),
-    ("Display name (visible to friends/coaches)", "Display name (visible to friends)"),
     (
         "涨球乐：视频分析、AI 教练、训练计划与约球，一站完成。",
         "涨球乐：约球、排行榜与动态。",

@@ -2,10 +2,11 @@
 
 现网主站底栏已无「教练」，但访客硬刷新仍能看到：
 
-- 登录介绍弹窗「找教练 / AI 教练与真实网络教练」
 - 深链 `/tennis/guest/coach`（旧访客 AI 教练页，底栏仍有「教练」）
 - 深链 `/tennis/guest/leaderboard`（文案仍写「教练介绍」）
 - 登录后 `/tennis/coaches`（本城认证教练列表）
+
+登录介绍弹窗 **保留** 四卖点：导语仍是「多打球、约对手、看排名、找教练」，第四点仍是「AI 教练与真实网络教练」。
 
 本 kit **叠在现网同树**（含动态 Tab、评分暂定、积分列头升降序、半秒缓存、积分赢球权重），不要从旧单 kit 重建。
 
@@ -32,7 +33,7 @@ systemctl restart tennis-ai
 ## Verify
 
 - 访客硬刷新 `/tennis`：底栏 约球 · 排行榜 · 动态 · 我的；默认排行榜
-- 登录介绍无「教练」
+- 登录介绍仍含「找教练」与「AI 教练与真实网络教练」
 - `/tennis/coach` `/tennis/coaches` `/tennis/guest/coach` → `/tennis/ladder`，非白屏
 - 登录后再核底栏与上述深链
 - 动态 Tab、评分暂定、积分升降序仍在

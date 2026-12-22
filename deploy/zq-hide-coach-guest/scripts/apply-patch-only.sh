@@ -40,7 +40,7 @@ python3 "$PATCH_DIR/scripts/inject-middleware-hide-coach-guest.py" "$ROOT"
 echo "==> AppShell client fallback redirect"
 python3 "$PATCH_DIR/scripts/inject-app-shell-hide-coach-guest.py" "$ROOT"
 
-echo "==> Visible copy: onboarding / meta / profile / guest leftovers"
+echo "==> Visible copy: meta / leftover guest coach pages (keep login onboarding)"
 python3 "$PATCH_DIR/scripts/patch-visible-coach-copy.py" "$ROOT"
 
 # Optional mini-program tree if present next to the web root.

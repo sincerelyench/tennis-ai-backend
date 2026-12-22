@@ -52,7 +52,7 @@ export function middleware(request: NextRequest) {
   rmSync(root, { recursive: true, force: true });
 });
 
-test("copy patch removes guest/login coach selling points", () => {
+test("copy patch keeps login onboarding coach selling points", () => {
   const root = join(tmpdir(), `zq211-copy-${Date.now()}`);
   mkdirSync(join(root, "lib", "i18n"), { recursive: true });
   writeFileSync(
@@ -60,7 +60,9 @@ test("copy patch removes guest/login coach selling points", () => {
     `lead: "多打球、约对手、看排名、找教练——让我们大家一起涨球。",
 history: "AI 教练与真实网络教练",
 historyDesc: "日常训练有疑问，可获 AI 教练与真实网络教练指导。",
-hint: "作用于整个应用。教练备注与分析原文保持不变。",
+name: "显示名（球友/教练可见）",
+guestLead: "访客模式 · 排行榜与教练介绍",
+guestHint: "访客可以浏览排行榜和教练介绍；发起约球、查看「我的」需微信登录并同意隐私政策。",
 `,
   );
   writeFileSync(
@@ -69,9 +71,11 @@ hint: "作用于整个应用。教练备注与分析原文保持不变。",
   );
   run("patch-visible-coach-copy.py", root);
   const msg = readFileSync(join(root, "lib", "i18n", "messages.ts"), "utf8");
-  assert.equal(msg.includes("找教练"), false);
-  assert.equal(msg.includes("AI 教练与真实网络教练"), false);
-  assert.match(msg, /看比赛动态/);
+  assert.match(msg, /多打球、约对手、看排名、找教练——让我们大家一起涨球。/);
+  assert.match(msg, /AI 教练与真实网络教练/);
+  assert.match(msg, /显示名（球友\/教练可见）/);
+  assert.equal(msg.includes("教练介绍"), false);
+  assert.match(msg, /访客模式 · 排行榜/);
   const meta = readFileSync(join(root, "app-layout-stub.html"), "utf8");
   assert.equal(meta.includes("AI 教练"), false);
   rmSync(root, { recursive: true, force: true });
