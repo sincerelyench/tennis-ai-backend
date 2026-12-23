@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>涨球乐 · 介绍弹窗预览</title>
+  <style>
+    :root { color-scheme: light; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "PingFang SC", "Noto Sans SC", sans-serif;
+      background: #f4f6f5;
+      color: #0f172a;
+    }
+    .page { padding: 20px 16px 80px; }
+    .brand { font-weight: 700; }
+    .mask {
+      position: fixed; inset: 0;
+      background: rgba(15, 23, 42, 0.4);
+      display: flex; align-items: flex-end; justify-content: center;
+      padding: 16px;
+    }
+    .card {
+      width: 100%; max-width: 420px;
+      background: #fff; border-radius: 16px;
+      padding: 20px; box-shadow: 0 12px 40px rgba(15,23,42,.18);
+    }
+    h1 { font-size: 20px; margin: 16px 0 8px; }
+    .lead { color: #64748b; font-size: 14px; line-height: 1.6; margin: 0; }
+    ol { list-style: none; padding: 0; margin: 20px 0 0; }
+    li { display: flex; gap: 12px; margin: 0 0 12px; }
+    .n {
+      flex: 0 0 24px; height: 24px; border-radius: 999px;
+      background: #0d9488; color: #fff; font-size: 12px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; margin-top: 2px;
+    }
+    .t { font-size: 14px; font-weight: 650; margin: 0; }
+    .d { font-size: 14px; color: #64748b; line-height: 1.6; margin: 4px 0 0; }
+    .actions { display: flex; gap: 12px; margin-top: 16px; }
+    button { flex: 1; border: 0; border-radius: 999px; padding: 10px 12px; font-size: 14px; }
+    .skip { background: #f1f5f9; }
+    .go { background: #0d9488; color: #fff; }
+    .note { margin-top: 12px; font-size: 12px; color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="brand">涨球乐</div>
+    <p>注册新用户</p>
+  </div>
+  <div class="mask" data-onboarding="true">
+    <div class="card">
+      <div class="brand">涨球乐</div>
+      <h1>欢迎来到涨球乐</h1>
+      <p class="lead">多打球、约对手、看排名——让我们大家一起涨球。</p>
+      <ol>
+        <li>
+          <span class="n">1</span>
+          <div>
+            <p class="t">一起涨球</p>
+            <p class="d">多打球、多比赛，在实战中打磨技术，大家一起涨球。</p>
+          </div>
+        </li>
+        <li>
+          <span class="n">2</span>
+          <div>
+            <p class="t">约到水平相当的球友</p>
+            <p class="d">轻松找到本地水平相当（或上下）的球友来挑战。</p>
+          </div>
+        </li>
+        <li>
+          <span class="n">3</span>
+          <div>
+            <p class="t">赛后看排名变化</p>
+            <p class="d">排名不随意，按与对手水平相近程度计算，打完就能看到升降。</p>
+          </div>
+        </li>
+      </ol>
+      <div class="actions">
+        <button class="skip">跳过</button>
+        <button class="go">开始</button>
+      </div>
+      <p class="note">ZQ-212 kit 预览：登录前介绍弹窗，已去掉找教练卖点。非现网。</p>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,3 @@
+<!-- ZQ-212 fragment: replace the coach feature card on mp home. Apply copies the strings. -->
+<text class="feature-title">赛后看排名变化</text>
+<text class="feature-desc">排名按与对手水平相近程度计算，打完就能看到升降。</text>
